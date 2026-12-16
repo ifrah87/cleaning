@@ -7384,10 +7384,13 @@ function toggleRoomOnToday(id) {
     if (cleanedToday(u)) return;
     delete u.alsoCleanOn;
     delete u.rollCallOn;
+  } else if (skippedOn(u, day)) {
+    putBackOnToday(u);                  // taken off earlier — clear the skip, not just add
   } else {
     u.alsoCleanOn = day;
     delete u.holdUntil;                 // asked for today outranks a hold-back
     if (!onRollCall(u)) u.rollCallOn = day;
+    unmarkPlanDropped(day, planKey('unit', u.id));   // asking for it today overrules an earlier take-off
   }
   // STAMPED, OR THE ROOM IS GONE BY THE NEXT PULL. Putting a room on today writes
   // alsoCleanOn and rollCallOn and nothing else — no edit stamp — so the merge had no
@@ -7409,11 +7412,7 @@ function toggleSkipToday(id) {
   const plan = getPlan(day);
   stampPlanEdit(day);
   if (skippedOn(u, day)) {
-    delete u.skipOn;
-    unmarkPlanDropped(day, k);
-    if (dueOnDay(u, day) && !plan[k]) {
-      plan[k] = { kind: 'unit', refId: u.id, label: 'Unit ' + u.unit, assignedTo: u.assignedTo || null };
-    }
+    putBackOnToday(u);
   } else {
     if (cleanedToday(u)) return;
     u.skipOn = day;
@@ -7425,6 +7424,28 @@ function toggleSkipToday(id) {
   save(); render();
 }
 const skippedToday = (u) => skippedOn(u, workToday());
+// PUTTING A ROOM BACK ON TODAY IS ONE THING, HOWEVER YOU ASK FOR IT. Ifrah, 16 Dec:
+// "when I delete a room from the schedule why can't I add it again". Taking a room off
+// today leaves two marks — the skip on the room and the "taken off by hand" headstone on
+// the plan — and only the ↺ under Skipped today cleared both. ＋ under Not due today set
+// an extra clean and left both marks, so the top-up still refused it; Plan a Day cleared
+// the headstone and left the skip, so the room still read as not due. Every way back on
+// now comes through here and clears both. A room that was only on today as an extra
+// clean (the skip wipes that) gets the extra clean back, so it is due again too.
+function putBackOnToday(u) {
+  if (!u) return;
+  const day = workToday(), k = planKey('unit', u.id), plan = getPlan(day);
+  delete u.skipOn;
+  unmarkPlanDropped(day, k);
+  if (!dueOnDay(u, day)) {
+    u.alsoCleanOn = day;
+    delete u.holdUntil;
+    if (!onRollCall(u)) u.rollCallOn = day;
+  }
+  if (!plan[k]) plan[k] = { kind: 'unit', refId: u.id, label: 'Unit ' + u.unit, assignedTo: u.assignedTo || null };
+  stampPlanEdit(day);
+  stampUnitEdit(u);
+}
 
 // Ticking off a communal area is a cleaning like any other: it goes to History with
 // who did it and when, and un-ticking takes that entry back out again.
@@ -9816,7 +9837,12 @@ function togglePlanJob(day, kind, id, label) {
   // Taking a job off a day is a decision, and it has to outlast the next re-sync —
   // otherwise the schedule quietly puts it back and it looks like the tap did nothing.
   if (plan[k]) { delete plan[k]; markPlanDropped(day, k); }
-  else { plan[k] = { kind, refId: id, label, assignedTo: null }; unmarkPlanDropped(day, k); }
+  else {
+    plan[k] = { kind, refId: id, label, assignedTo: null }; unmarkPlanDropped(day, k);
+    // Adding a skipped room back to TODAY has to lift the skip too — see putBackOnToday.
+    const u = kind === 'unit' && day === workToday() && (state.servicedUnits || []).find((x) => x.id === id);
+    if (u && skippedOn(u, day)) { plan[k].assignedTo = u.assignedTo || null; putBackOnToday(u); }
+  }
   save(); render();
 }
 // Take one room off one future day's plan — the same as unticking it on Plan a Day:
@@ -11286,6 +11312,39 @@ function makeDropTarget(node, pid) {
 // televisions to tomorrow because somebody glanced ahead on one of them.
 let _boardDay = 0, _boardDayOn = null;
 function setBoardDay(n) { _boardDay = n; _giveTo = null; _picked = null; render(); }
+// TAKEN OFF, AND ONE TAP TO PUT BACK — ON THE SAME SCREEN. Ifrah, 16 Dec: "it should be
+// easier to use, add and delete". A room came off by holding it here, and the only way
+// back was a list on another page. Whatever was taken off this day sits right under
+// the board now; tap it and it is back where it was.
+// Empty when nothing was taken off — and shown on an otherwise empty board too, because
+// taking the last room off is exactly when you most need the way back.
+function takenOffStrip(readOnly, planDay) {
+  const offRooms = !readOnly
+    ? (state.servicedUnits || []).filter((u) => skippedToday(u) && !u.paused)
+        .map((u) => ({ u, back: () => toggleSkipToday(u.id) }))
+    : (planDay > workToday()
+        ? Object.keys(droppedFor(planDay) || {}).filter((k) => k.indexOf('unit:') === 0)
+            .map((k) => (state.servicedUnits || []).find((x) => x.id === k.slice(5)))
+            .filter((u) => u && !u.paused)
+            .map((u) => ({ u, back: () => togglePlanJob(planDay, 'unit', u.id, 'Unit ' + u.unit) }))
+        : []);
+  if (offRooms.length) {
+    offRooms.sort((a, b) => String(a.u.unit).localeCompare(String(b.u.unit), undefined, { numeric: true }));
+    const strip = el(`<div class="bd-offday" style="margin-top:12px;padding:10px 12px;border:1px dashed #475569;border-radius:10px">`
+      + `<div style="font-size:11px;font-weight:700;color:#94a3b8;letter-spacing:.04em">`
+      + `TAKEN OFF ${readOnly ? esc(fmtDay(planDay)).toUpperCase() : 'TODAY'} — tap one to put it back</div></div>`);
+    const chips = el('<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>');
+    offRooms.forEach(({ u, back }) => {
+      const b = el(`<button class="bd-putback" style="padding:8px 12px;border-radius:8px;border:1px solid #475569;`
+        + `background:transparent;color:#cbd5e1;font-size:13px;font-weight:600;cursor:pointer">↺ ${esc(u.unit)}</button>`);
+      b.onclick = (e) => { e.stopPropagation(); back(); };
+      chips.appendChild(b);
+    });
+    strip.appendChild(chips);
+    return strip;
+  }
+  return null;
+}
 function viewTick() {
   const wrap = el('<div class="body"></div>');
   // A new work day is its own today. Left alone, a board parked on Tomorrow overnight
@@ -11359,7 +11418,7 @@ function viewTick() {
           e.stopPropagation();
           if (cleanedToday(pu)) { showInfo('Unit ' + room + ' is ticked as cleaned', 'Tap it to untick it first, then skip it.'); return; }
           showConfirm('Skip ' + room + ' today?',
-            'It comes off today\'s board and is back on its next day. It does not count as missed, and nobody else\'s rooms move.\n\nChanged your mind? It is listed under Skipped today on Roll Call.',
+            'It comes off today\'s board and is back on its next day. It does not count as missed, and nobody else\'s rooms move.\n\nChanged your mind? Tap ↺ on it under the board, or under Skipped today on Roll Call.',
             () => { _picked = null; toggleSkipToday(pu.id); }, 'Skip it', 'safe');
         };
         hand.appendChild(skip);
@@ -11686,6 +11745,7 @@ function viewTick() {
     cols_.appendChild(el(`<div style="grid-column:1/-1;text-align:center;padding:28px 0;color:#86efac;font-weight:800">`
       + `✓ Nothing on today.</div>`));
     wrap.appendChild(grid);
+    { const off = takenOffStrip(readOnly, planDay); if (off) wrap.appendChild(off); }
     return wrap;
   }
 
@@ -11801,7 +11861,7 @@ function viewTick() {
         if (readOnly && offDay > workToday() && !j.area && u) {
           const askOffDay = () => showConfirm('Take ' + String(j.label).replace(/^Unit\s+/, '') + ' off ' + fmtDay(offDay) + '?',
             'It comes off that day only and is back on its next day. Nobody else\'s rooms move.\n\n'
-            + 'Changed your mind? Put it back on Plan a Day.',
+            + 'Changed your mind? It waits under the board — tap ↺ to put it back.',
             () => takeRoomOffDay(offDay, u.id), 'Take it off', 'safe');
           let holdT = null, hx = 0, hy = 0;
           const dropHold = () => { clearTimeout(holdT); holdT = null; };
@@ -11824,7 +11884,7 @@ function viewTick() {
           const askOff = () => {
             if (j.done) { showInfo(j.label + ' is ticked as cleaned', 'Tap it to untick it first, then hold it again.'); return; }
             showConfirm('Take ' + String(j.label).replace(/^Unit\s+/, '') + ' off today?',
-              'It comes off the board and goes back on its next day. It does not count as missed, and nobody else\'s rooms move.\n\nChanged your mind? It is listed under Skipped today on Roll Call.',
+              'It comes off the board and goes back on its next day. It does not count as missed, and nobody else\'s rooms move.\n\nChanged your mind? Tap ↺ on it under the board, or under Skipped today on Roll Call.',
               () => toggleSkipToday(u.id), 'Take it off', 'safe');
           };
           let holdT = null, hx = 0, hy = 0, holdFired = false;
@@ -11981,6 +12041,7 @@ function viewTick() {
       + `<div class="bd-sub">Tomorrow has not been laid out. Open Plan a Day to build it.</div></div>`));
   }
   wrap.appendChild(grid);
+  { const off = takenOffStrip(readOnly, planDay); if (off) wrap.appendChild(off); }
   // THE INSTRUCTIONS HAVE TO BE TRUE OF THE SCREEN THEY ARE ON. This told you to tap a
   // chip to mark it clean and drag it by the grip — on TOMORROW, where every one of
   // those is deliberately inert, and directly contradicting the line at the top of the
@@ -11990,11 +12051,11 @@ function viewTick() {
     + (readOnly
       ? (movable
         ? `Tomorrow's round. Drag a room by the ⠿ grip — or tap the grip, then tap a person — to `
-          + `move it; drop it on NOBODY YET to take it off them. Hold a room to take it off the day. `
+          + `move it; drop it on NOBODY YET to take it off them. Hold a room to take it off the day; ↺ under the board puts it back. `
           + `Nothing is ticked until the day itself. ‹ Today gets you back to the round in front of you.`
         : `This day's round, as it was laid out. ‹ Today gets you back to the round in front of you.`)
       : `Tap a chip to mark it clean. Drag it by the ⠿ grip — or tap the grip, then tap a `
-        + `person — to move it. Tap a name to give them more. The TV follows within a minute.`)
+        + `person — to move it. Hold a room to take it off today; ↺ under the board puts it back. Tap a name to give them more. The TV follows within a minute.`)
     + `</div>`));
   return wrap;
 }
@@ -12972,7 +13033,7 @@ function viewRollCall(opts) {
   // never join the count, the hand-out or the close-out, and a morning with nothing
   // due is exactly when "here is what is coming" is worth reading.
   {
-    const notDue = (state.servicedUnits || []).filter((u) => onRollCall(u) && !onTodaysList(u) && !u.paused).slice()
+    const notDue = (state.servicedUnits || []).filter((u) => onRollCall(u) && !onTodaysList(u) && !u.paused && !skippedToday(u)).slice()
       .sort((a, b) => String(nextDueDate(a) || '~').localeCompare(String(nextDueDate(b) || '~'))
         || String(a.unit).localeCompare(String(b.unit), undefined, { numeric: true }));
     if (notDue.length) {
