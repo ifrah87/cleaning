@@ -89,6 +89,37 @@
     .bd-bar { flex-wrap: nowrap; gap: 6px; }
   }
 
+
+  /* PHONES, FOR A THUMB. Ifrah, 19 Dec 2026: "make them more mobile friendly". Every
+     button at least 40px tall, no text under 12px, and the main pages along the bottom.
+     Phones only - the laptop and the TV are untouched. Many sizes are set inline, so
+     the text rule matches the inline style itself. */
+  .mbar { display: none; }
+  @media (max-width: 560px) {
+    body:not(.tv) .freqmini, body:not(.tv) .freqpick, body:not(.tv) .su-rm, body:not(.tv) .su-edit,
+    body:not(.tv) .tb-btn, body:not(.tv) .modal-skip { min-height: 40px; }
+    body:not(.tv) .tb-btn { min-width: 40px; }
+    body:not(.tv) .freqmini, body:not(.tv) .freqpick, body:not(.tv) .su-rm, body:not(.tv) .su-edit { font-size: 13px !important; }
+    body:not(.tv) #app [style*="font-size:9px"], body:not(.tv) #app [style*="font-size:10px"],
+    body:not(.tv) #app [style*="font-size:11px"], body:not(.tv) #app [style*="font-size: 11px"],
+    body:not(.tv) #app [style*="font-size:10.5px"] { font-size: 12px !important; }
+    body:not(.tv) .section-label { font-size: 12px; }
+    body:not(.tv) #app { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+    html { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+    .mbar {
+      display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      background: #0a1220; border-top: 1px solid #1e2f4d;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .mbar button {
+      flex: 1; min-height: 58px; padding: 6px 2px; background: transparent; border: 0;
+      color: #7f9abf; font-size: 11px !important; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .mbar button .ic { font-size: 19px; line-height: 1; }
+    .mbar button.on { color: #38bdf8; }
+  }
+
   /* THE SEARCH BOX SCROLLED AWAY WITH EVERYTHING ELSE. Sixty-six rooms is a long
      list, and the one control that makes it short sat at the very top of it — so
      finding a second room meant scrolling all the way back up to the box. It sticks
@@ -17923,7 +17954,7 @@ function render() {
       bar.appendChild(monthBtn);
     }
   }
-  const searchBtn = el(`<button class="tb-btn">⌕</button>`);
+  const searchBtn = el(`<button class="tb-btn" style="font-size:18px;line-height:1" title="Search">⌕</button>`);
   searchBtn.onclick = openSearch;
   bar.appendChild(searchBtn);
   header.appendChild(bar);
@@ -17987,6 +18018,21 @@ function render() {
     + (offlineMode ? 'Offline — changes are held on this device until the server is back'
                    : 'Changes save on this device · Daily tasks reset each day')
     + `</div>`));
+
+  // THE MAIN PAGES, ONE TAP AWAY ON A PHONE. Hidden by CSS on anything wider.
+  {
+    const mbar = el('<nav class="mbar"></nav>');
+    [['board', '▦', 'Board'], ['rollcall', '☀', 'Set-up'], ['tonight', '☾', 'Tonight'], ['team', '☺', 'Team']].forEach(([t, ic, lbl]) => {
+      const on = navHere(t);
+      const b = el(`<button class="${on ? 'on' : ''}"><span class="ic">${ic}</span>${lbl}</button>`);
+      b.onclick = () => { if (!on) setTab(t); else window.scrollTo(0, 0); };
+      mbar.appendChild(b);
+    });
+    const more = el(`<button><span class="ic">☰</span>More</button>`);
+    more.onclick = () => { _menuOpen = true; render(); };
+    mbar.appendChild(more);
+    app.appendChild(mbar);
+  }
 
   if (_reassign) app.appendChild(reassignSheet());
   if (_leaving) app.appendChild(leavingSheet());
