@@ -8115,6 +8115,16 @@ function toggleNoAuto(id) {
   stampStaffEdit(p);
   save(); render();
 }
+// ON THE OPERATIONS SCREEN. Cleaners are on it anyway, as columns. Anybody else is
+// there only if the office says so, one switch on their card; the Office team starts on.
+const onScreen = (p) => !!p && (p.onScreen === undefined ? /^office$/i.test(String(p.crew || '').trim()) : !!p.onScreen);
+function toggleOnScreen(id) {
+  const p = (state.staff || []).find((s) => s.id === id);
+  if (!p) return;
+  p.onScreen = !onScreen(p);
+  stampStaffEdit(p);
+  save(); render();
+}
 function setRole(id, role) {
   const p = (state.staff || []).find((s) => s.id === id);
   if (!p) return;
@@ -14500,6 +14510,19 @@ function employeeCard(p) {
     card.appendChild(naRow);
   }
 
+  if (!p.isCleaner) {
+    const osRow = el(`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"></div>`);
+    const on = onScreen(p);
+    const ob = el(`<button class="freqmini ${on ? 'on' : ''}" style="flex:0 0 auto;padding:6px 10px;font-size:11px`
+      + (on ? ';border-color:#0284c7;color:#0284c7;font-weight:800' : '') + `">`
+      + `${on ? '✓ ' : ''}On the operations screen</button>`);
+    ob.onclick = () => toggleOnScreen(p.id);
+    osRow.appendChild(ob);
+    osRow.appendChild(el(`<div style="font-size:11px;color:#5f7189;flex:1">`
+      + (on ? 'Shown with their team, and when they came in.' : 'Not on the screen.') + `</div>`));
+    card.appendChild(osRow);
+  }
+
   // TEAM: changed here, not three taps away inside Edit.
   const teamRow = el(`<div style="display:flex;align-items:center;gap:8px"></div>`);
   teamRow.appendChild(el(`<div style="font-size:11px;color:#5f7189;font-weight:700;flex:0 0 auto">Team</div>`));
@@ -16661,32 +16684,38 @@ function tvAlsoStrip() {
   return wrap;
 }
 
-// THE OFFICE, TOGETHER. Ifrah, 19 Dec 2026: office staff grouped on the operations
+// WHO ELSE IS ON THE SCREEN, BY TEAM. Ifrah, 19 Dec 2026: office staff grouped on the operations
 // screen. They are not cleaners, so the door matching files them under hikOther and the
 // board never showed them. Everybody on the Office team, one line, in or not — "is the
 // office in yet?" is answered by the whole team being there, so the ones not in stay on
 // it, dimmed, rather than vanishing.
-function tvOfficeStrip() {
+function tvScreenGroups() {
   const gone = state.removedStaff || {};
-  const team = (state.staff || [])
-    .filter((p) => p && !gone[p.id] && !p.archived && /^office$/i.test(String(p.crew || '').trim()));
-  if (!team.length) return null;
+  const people = (state.staff || [])
+    .filter((p) => p && !p.isCleaner && !gone[p.id] && !p.archived && onScreen(p));
+  if (!people.length) return [];
   const seen = {};
   (hikOther || []).forEach((o) => { if (o && o.id) seen[o.id] = o; });
   const timeOf = (p) => seen[p.id] || (hikArrivals && hikArrivals[p.id]) || null;
-  const rows = team.map((p) => ({ p, a: timeOf(p) }))
-    .sort((x, y) => (x.a ? 0 : 1) - (y.a ? 0 : 1)
-      || String((x.a || {}).raw || (x.a || {}).time || '').localeCompare(String((y.a || {}).raw || (y.a || {}).time || ''))
-      || tvName(x.p).localeCompare(tvName(y.p)));
-  const wrap = el(`<div class="tv-also tv-office"></div>`);
-  wrap.appendChild(el(`<span class="lab">OFFICE ${rows.filter((r) => r.a).length}/${rows.length} IN</span>`));
-  rows.forEach(({ p, a }) => {
-    const row = el(`<span class="who${a ? '' : ' gone'}"></span>`);
-    row.appendChild(el(`<span>${esc(tvName(p))}</span>`));
-    row.appendChild(el(`<span class="at">${a ? esc(a.time || '') + (a.out ? ' \u2192 ' + esc(a.out) : '') : 'not in'}</span>`));
-    wrap.appendChild(row);
-  });
-  return wrap;
+  const byTeam = {};
+  people.forEach((p) => { const t = String(p.crew || '').trim() || 'Others'; (byTeam[t] = byTeam[t] || []).push(p); });
+  // Office first — it is the line asked for by name — then the rest by name.
+  return Object.keys(byTeam).sort((x, y) => (/^office$/i.test(y) ? 1 : 0) - (/^office$/i.test(x) ? 1 : 0) || x.localeCompare(y))
+    .map((team) => {
+      const rows = byTeam[team].map((p) => ({ p, a: timeOf(p) }))
+        .sort((x, y) => (x.a ? 0 : 1) - (y.a ? 0 : 1)
+          || String((x.a || {}).raw || (x.a || {}).time || '').localeCompare(String((y.a || {}).raw || (y.a || {}).time || ''))
+          || tvName(x.p).localeCompare(tvName(y.p)));
+      const wrap = el(`<div class="tv-also tv-office"></div>`);
+      wrap.appendChild(el(`<span class="lab">${esc(team.toUpperCase())} ${rows.filter((r) => r.a).length}/${rows.length} IN</span>`));
+      rows.forEach(({ p, a }) => {
+        const row = el(`<span class="who${a ? '' : ' gone'}"></span>`);
+        row.appendChild(el(`<span>${esc(tvName(p))}</span>`));
+        row.appendChild(el(`<span class="at">${a ? esc(a.time || '') + (a.out ? ' \u2192 ' + esc(a.out) : '') : 'not in'}</span>`));
+        wrap.appendChild(row);
+      });
+      return wrap;
+    });
 }
 
 // THE SEPARATE JOB, ON ITS OWN PAGE. Airbnb is cleaned by its own pair after the
@@ -17221,8 +17250,7 @@ function renderTV() {
     wrap.appendChild(tvCrewStrip());
     const also = tvAlsoStrip();
     if (also) wrap.appendChild(also);
-    const office = tvOfficeStrip();
-    if (office) wrap.appendChild(office);
+    tvScreenGroups().forEach((g) => wrap.appendChild(g));
     // ...and who is in, without anybody having to reach for the remote. The page is the
     // considered version of this; the strip is for walking past.
     const guests = tvGuestStrip(flats);

@@ -89,16 +89,30 @@ const check = (n, ok, d) => { results.push([n, !!ok]); console.log((ok ? '  \x1b
     hikArrivals = { p1: { time: '6:00 AM', raw: '2026-01-01 06:00:00' } };
     hikOther = [{ id: 'o1', name: 'Ayuub Abdifitah Ahmed', time: '8:05 AM', raw: '2026-01-01 08:05:00' },
                 { id: 's1', name: 'Liiban Mahamud Hirsi', time: '7:00 AM', raw: '2026-01-01 07:00:00' }];
-    const w = tvOfficeStrip();
-    return { text: w ? w.innerText : null, gone: w ? w.querySelectorAll('.who.gone').length : -1 };
+    const lines = () => tvScreenGroups().map((w) => ({ text: w.innerText.replace(/\s+/g, ' '), gone: w.querySelectorAll('.who.gone').length }));
+    const before = lines();
+    toggleOnScreen('s1');                       // switch security on from the card
+    const after = lines();
+    toggleOnScreen('o2');                       // and one office person off
+    const off = lines();
+    const s1 = state.staff.find((p) => p.id === 's1');
+    return { before, after, off, stamped: !!s1.editedAt };
   });
-  const t = (r.text || '').replace(/\s+/g, ' ');
-  check('an OFFICE line exists', /OFFICE 1\/2 IN/.test(t), t);
+  const t = (r.before[0] || {}).text || '';
+  check('Office is on the screen without touching anything', r.before.length === 1 && /OFFICE 1\/2 IN/.test(t), JSON.stringify(r.before));
   check('who is in shows their time', /Ayuub[^]*8:05 AM/.test(t), t);
-  check('who is not in stays on it, dimmed', /Omar[^]*not in/.test(t) && r.gone === 1, t);
+  check('who is not in stays on it, dimmed', /Omar[^]*not in/.test(t) && r.before[0].gone === 1, t);
   check('in comes before not in', t.indexOf('Ayuub') < t.indexOf('Omar'), t);
-  check('security is not in the office line', !/Liiban/.test(t), t);
-  check('a cleaner is not in the office line', !/Amina/.test(t), t);
+  check('security is not on until switched on', !/Liiban/.test(t), t);
+  check('a cleaner is never in these lines', !JSON.stringify(r).includes('Amina'));
+  check('switched on: security gets its own line, office first',
+    r.after.length === 2 && /^OFFICE/.test(r.after[0].text) && /SECURITY\/MOSQUE 1\/1 IN[^]*Liiban[^]*7:00 AM/.test(r.after[1].text), JSON.stringify(r.after));
+  check('switched off: Omar leaves the office line', /OFFICE 1\/1 IN/.test(r.off[0].text) && !/Omar/.test(r.off[0].text), JSON.stringify(r.off));
+  check('the switch is stamped so it syncs', r.stamped);
+  // The switch is on the card of a non-cleaner, and not on a cleaner's.
+  const cards = await page.evaluate(() => { teamShowAll = true; state.tab = 'team'; render();
+    return [...document.querySelectorAll('button')].filter((b) => /On the operations screen/.test(b.textContent)).map((b) => b.closest('div').parentElement.textContent.slice(0, 40)); });
+  check('the switch shows on each non-cleaner card (3), not on cleaners', cards.length === 3, JSON.stringify(cards));
   await page.goto(`http://127.0.0.1:${port}/index.html?tv=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(4000);
   const top = await page.evaluate(() => (document.querySelector('.tv-brand') || {}).textContent || '');
