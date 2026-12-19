@@ -15,6 +15,6 @@
   ],
   "shortcuts": [
     { "name": "Tonight's round", "url": "/?src=app#tonight" },
-    { "name": "TV board", "url": "/?tv=1" }
+    { "name": "Operations screen", "url": "/?tv=1" }
   ]
 }
