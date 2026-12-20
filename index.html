@@ -320,6 +320,60 @@
   .bd-more { width: 100%; padding: 9px; border-radius: 8px; border: 1px dashed #3d557f;
              background: transparent; color: #7ea6dc; font-size: 11px; font-weight: 700; cursor: pointer; }
   .bd-col.drop { outline: 2px dashed #38bdf8; }
+  /* PLAN A DAY: tap a room, tap a name. The whole chip is the button — no grip to aim at. */
+  .pb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 2px 8px; }
+  .pb-day { font-size: 18px; font-weight: 800; color: #eaf1fb; }
+  .pb-n { font-size: 13px; font-weight: 700; color: #9fb6d4; }
+  .pb-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .pb-hint { flex: 1 1 200px; font-size: 13px; color: #9fb6d4; }
+  .pb-hint b { color: #eaf1fb; }
+  .pb-sel { padding: 10px 14px; min-height: 44px; border-radius: 10px; border: 1px solid #3d557f; background: #16233a;
+            color: #cfe0f5; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .pb-sel.on { border-color: #38bdf8; color: #38bdf8; }
+  .pb-chip { padding: 0; cursor: pointer; min-height: 52px; min-width: 84px; font-size: 18px; }
+  .pb-chip .bd-lbl { padding: 13px 14px; }
+  .pb-chip:active { filter: brightness(1.25); }
+  .pb-chip.picked { outline: 3px solid #38bdf8; outline-offset: 1px; background: #0c4a6e; color: #ffffff; }
+  .pb-name { cursor: pointer; border-radius: 8px; }
+  .pb-name:hover .bd-who { text-decoration: underline; }
+  .pb-selbar { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); z-index: 40; margin-top: 12px;
+               display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px;
+               background: #0c4a6e; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+  .pb-seln { flex: 1; font-size: 15px; font-weight: 800; color: #ffffff; }
+  .pb-go { padding: 12px 20px; border-radius: 10px; border: 0; background: #38bdf8; color: #04263a; font-size: 16px; font-weight: 800; cursor: pointer; }
+  .pb-go[disabled] { opacity: 0.45; }
+  .modal.mp { max-width: 560px; }
+  .mp-title { font-size: 26px; font-weight: 800; color: #eaf1fb; line-height: 1.2; }
+  .mp-list { display: block; font-size: 15px; color: #9fb6d4; font-weight: 700; margin-top: 2px; }
+  .mp-now { font-size: 15px; color: #9fb6d4; margin-top: 4px; }
+  .mp-now b { color: #eaf1fb; }
+  .mp-warn { margin-top: 10px; padding: 9px 11px; border-radius: 9px; background: #123020; color: #86efac; font-size: 13px; font-weight: 600; }
+  .mp-seg { display: flex; gap: 6px; margin-top: 14px; background: #0b1424; padding: 4px; border-radius: 11px; }
+  .mp-seg button { flex: 1; padding: 11px 6px; border-radius: 8px; border: 0; background: transparent; color: #9fb6d4;
+                   font-size: 14px; font-weight: 700; cursor: pointer; }
+  .mp-seg button.on { background: #0284c7; color: #ffffff; }
+  .mp-hint { font-size: 12px; color: #7f9abf; margin-top: 6px; }
+  .mp-label { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 800; color: #7f9abf; margin: 16px 0 8px; }
+  .mp-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .mp-person { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; min-height: 60px;
+               padding: 11px 12px; border-radius: 11px; border: 1px solid #3d557f; background: #16233a; color: #eaf1fb; cursor: pointer; }
+  .mp-person:active { background: #0284c7; border-color: #0284c7; }
+  .mp-person.has { border-color: #22c55e; background: #102a1c; }
+  .mp-person.nobody { border-style: dashed; border-color: #b45309; background: transparent; }
+  .mp-pn { font-size: 15px; font-weight: 800; }
+  .mp-pc { font-size: 12px; font-weight: 600; color: #9fb6d4; }
+  .mp-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .mp-off { flex: 1; padding: 14px; border-radius: 10px; border: 1px solid #7f1d1d; background: #2a1010; color: #fca5a5;
+            font-size: 14px; font-weight: 700; cursor: pointer; }
+  .mp-big { display: block; width: 100%; margin-top: 14px; padding: 15px; border-radius: 11px; border: 0; background: #b45309;
+            color: #ffffff; font-size: 15px; font-weight: 800; text-align: left; cursor: pointer; }
+  .mp-big.alt { background: #16233a; border: 1px solid #3d557f; color: #eaf1fb; }
+  .mp-undo { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 90;
+             display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); padding: 12px 14px 12px 16px;
+             border-radius: 12px; background: #14532d; color: #ffffff; font-size: 14px; font-weight: 700;
+             box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+  .mp-undo button { flex: 0 0 auto; padding: 9px 16px; border-radius: 8px; border: 0; background: #ffffff; color: #14532d;
+                    font-size: 14px; font-weight: 800; cursor: pointer; }
   @media (hover: hover) { .bd-job { cursor: grab; } .bd-job:active { cursor: grabbing; } }
   .bd-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .bd-tab { flex: 1 1 0; min-width: 84px; padding: 11px 10px; border-radius: 9px;
@@ -4313,7 +4367,7 @@ function setTab(t, opts) {
   // From the menu, the menu's own step becomes the page's, so one back is one page.
   if (moved && !(opts && opts.back)) { if (_menuHist) _menuHist = false; else appHistoryPush(); }
   else if (_menuHist && !(opts && opts.back)) { _menuHist = false; if (_histDepth > 0) { _histDepth -= 1; _skipPop = true; history.back(); } }
-  state.tab = t; _assignPick = null; _roomMove = null; _reassign = null; _leaving = null; save(); render();
+  state.tab = t; _assignPick = null; _roomMove = null; _reassign = null; _leaving = null; _mp = null; _mpPerson = null; _planSelect = null; save(); render();
   if (moved) window.scrollTo(0, 0);           // a new page opens at its top, as in an app
 }
 function goBack() {
@@ -4345,7 +4399,7 @@ window.addEventListener('popstate', () => {
   // Something open on top closes first, as a phone's back does everywhere else.
   if (_menuOpen) { _menuOpen = false; _menuHist = false; render(); return; }
   if (typeof _search !== 'undefined' && _search) { _search = null; render(); return; }
-  if (_reassign || _leaving || _roomMove) { _reassign = null; _leaving = null; _roomMove = null; render(); return; }
+  if (_reassign || _leaving || _roomMove || _mp || _mpPerson) { _reassign = null; _leaving = null; _roomMove = null; _mp = null; _mpPerson = null; render(); return; }
   goBack();
 });
 function resetCompletions() { showConfirm('Reset all completion checkmarks?', 'Attendance and assignments are kept.', () => { state.completions={}; save(); render(); }); }
@@ -10229,13 +10283,253 @@ function planHandoutSheet(day) {
   return wrap;
 }
 
-// THE SAME BOARD, FOR ANY DAY.
-// Today's work is moved by dragging a chip from one person to another, and the day
-// before had to be arranged through a list and a dropdown — the same job done two
-// different ways depending on which screen you were on. This is the board again,
-// reading from the plan for the day being looked at and writing through
-// setPlanAssignee, which is the same call the dropdown always used. Nothing about how
-// a plan is built, seeded or re-synced changes; this is a second way to look at one.
+// THE SAME BOARD, FOR ANY DAY — AND ONE WAY TO MOVE A ROOM.
+// Ifrah, 20 Dec 2026: "the plan a day rooms and reallocate should be easier to use". It
+// was three tools for one job: a 26px ⠿ grip you had to hit (tapping the room itself did
+// nothing), the same day listed a second time underneath with dropdowns, and a separate
+// ⇄ Reassign sheet with its own rules. Now: TAP THE ROOM. A panel comes up with who has
+// it, everybody you can give it to (with how many they have already), just this day or
+// from now on, and take it off this day. One tap on a name and it is done, with Undo.
+// Several at once: "Select several", tap the rooms, Move. A mouse can still drag a chip
+// onto a column. Underneath it is the same calls as before — setPlanAssignee for a day,
+// moveRoomTo for good, toggleSkipToday / takeRoomOffDay to take one off — so nothing about
+// how a plan is built, seeded, re-synced or mirrored onto the board changes.
+let _mp = null;          // the move panel: { day, keys: [], scope: 'day'|'always' }
+let _mpPerson = null;    // a person's panel: { day, pid }
+let _planSelect = null;  // select-several mode: [] of plan keys, or null when off
+let _mpUndo = null;      // { text, undo: fn, at }
+let _mpUndoT = null;
+
+// Who has a column on this day: leaders the rota has in, plus anybody already holding a
+// job (a filter must never make work look unhanded). The same list the panel offers.
+function planColumnPeople(day, jobs) {
+  const holders = new Set(jobs.map((j) => j.assignedTo).filter(Boolean));
+  return cleaningStaff().filter((p) => p.isLeader && (onDutyForDay(p, day) || holders.has(p.id)));
+}
+const mpShort = (label) => String(label).replace(/^Unit\s+/, '');
+function mpUnitOf(j) {
+  return j && j.kind === 'unit' ? (state.servicedUnits || []).find((u) => u.id === j.refId) || null : null;
+}
+function mpDayName(day) {
+  if (day === workToday()) return 'today';
+  if (day === tomorrowKey()) return 'tomorrow';
+  return new Date(day + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'short' });
+}
+function openMovePanel(day, keys) { _mp = { day, keys: keys.slice(), scope: 'day' }; _mpPerson = null; render(); }
+function closeMovePanel() { _mp = null; _mpPerson = null; render(); }
+function mpSetUndo(text, undo) {
+  _mpUndo = { text, undo, at: Date.now() };
+  clearTimeout(_mpUndoT);
+  _mpUndoT = setTimeout(() => { _mpUndo = null; render(); }, 9000);
+}
+function mpRunUndo() {
+  const u = _mpUndo;
+  _mpUndo = null; clearTimeout(_mpUndoT);
+  if (u && u.undo) u.undo();
+  render();
+}
+// Rooms already ticked today stay with whoever cleaned them — moving one rewrites who did
+// the work (705 / Ahmed, 17 Nov). The panel says so and leaves them out of the move.
+function mpDoneToday(day, j) { return day === workToday() && planJobDone(j); }
+
+// JUST THIS DAY: the plan for that day, which mirrors onto the board when it is today.
+function mpGiveForDay(day, keys, pid) {
+  const plan = getPlan(day);
+  const prev = {};
+  keys.forEach((k) => { if (plan[k]) prev[k] = plan[k].assignedTo || null; });
+  const put = (k, who) => {
+    if (!plan[k]) return;
+    plan[k].assignedTo = who || null;
+    if (who) plan[k].byHand = true; else delete plan[k].byHand;
+    delete plan[k].shuffled;
+    mirrorPlanToBoard(day, k);
+  };
+  stampPlanEdit(day);
+  Object.keys(prev).forEach((k) => put(k, pid));
+  save();
+  return () => { stampPlanEdit(day); Object.keys(prev).forEach((k) => put(k, prev[k])); save(); };
+}
+// FROM NOW ON: the room's own cleaner, today's board if not yet cleaned, and every day
+// already planned from today — moveRoomTo, the call the Team page has always used.
+function mpGiveForGood(ids, pid) {
+  const prev = {};
+  ids.forEach((id) => { const u = (state.servicedUnits || []).find((x) => x.id === id); if (u) prev[id] = u.usualTo || null; });
+  Object.keys(prev).forEach((id) => moveRoomTo(id, pid));
+  return () => { Object.keys(prev).forEach((id) => moveRoomTo(id, prev[id])); };
+}
+// TAKE IT OFF THIS DAY: today is the board's skip (comes back on its next day, not missed);
+// a day ahead is taken off that day's plan and stays off through the re-sync.
+function mpTakeOff(day, keys) {
+  const plan = getPlan(day);
+  const gone = [];
+  keys.forEach((k) => {
+    const j = plan[k];
+    const u = mpUnitOf(j);
+    if (!u) return;
+    gone.push({ id: u.id, label: j.label, who: j.assignedTo || null });
+    if (day === workToday()) toggleSkipToday(u.id); else takeRoomOffDay(day, u.id);
+  });
+  return () => {
+    gone.forEach((g) => {
+      if (day === workToday()) {
+        const u = (state.servicedUnits || []).find((x) => x.id === g.id);
+        if (u && skippedOn(u, day)) toggleSkipToday(g.id);
+      } else if (!getPlan(day)[planKey('unit', g.id)]) {
+        togglePlanJob(day, 'unit', g.id, g.label);
+      }
+      if (g.who) mpGiveForDay(day, [planKey('unit', g.id)], g.who);
+    });
+    save();
+  };
+}
+
+function movePanel() {
+  const m = _mp;
+  const day = m.day;
+  const plan = getPlan(day);
+  const jobs = m.keys.map((k) => plan[k] ? { key: k, ...plan[k] } : null).filter(Boolean);
+  const overlay = el('<div class="modal-overlay"></div>');
+  overlay.onclick = (e) => { if (e.target === overlay) closeMovePanel(); };
+  const modal = el('<div class="modal mp" style="max-height:90vh;overflow:auto"></div>');
+  if (!jobs.length) { _mp = null; return el('<div></div>'); }
+  const staffById = {}; (state.staff || []).forEach((p) => { staffById[p.id] = p; });
+  const past = day < workToday();
+  const done = jobs.filter((j) => mpDoneToday(day, j));
+  const open = jobs.filter((j) => !mpDoneToday(day, j));
+  const allUnits = open.length && open.every((j) => j.kind === 'unit');
+  const scope = (allUnits && !past) ? m.scope : 'day';
+
+  // WHAT, AND WHO HAS IT NOW.
+  const names = jobs.map((j) => mpShort(j.label));
+  modal.appendChild(el(`<div class="mp-title">${jobs.length === 1 ? esc(names[0])
+    : jobs.length + ' rooms <span class="mp-list">' + esc(names.join(' · ')) + '</span>'}</div>`));
+  const holders = [...new Set(jobs.map((j) => j.assignedTo || ''))];
+  const holderName = (id) => id ? tvName(staffById[id] || { name: id }) : 'nobody yet';
+  modal.appendChild(el(`<div class="mp-now">${holders.length === 1
+    ? (holders[0] ? 'With <b>' + esc(holderName(holders[0])) + '</b>' : '<span style="color:#fbbf24">Not handed out yet</span>')
+    : 'With ' + esc(holders.map(holderName).join(', '))} · ${esc(mpDayName(day))}</div>`));
+  if (done.length) modal.appendChild(el(`<div class="mp-warn">${esc(done.map((j) => mpShort(j.label)).join(', '))} `
+    + `${done.length === 1 ? 'is' : 'are'} already cleaned — ${done.length === 1 ? 'it stays' : 'they stay'} with whoever cleaned `
+    + `${done.length === 1 ? 'it' : 'them'}.${open.length ? ' The rest move.' : ' Tap it on the board to untick it first if that was a mistake.'}</div>`));
+
+  if (open.length) {
+    // JUST THIS DAY, OR FOR GOOD.
+    if (allUnits && !past) {
+      const seg = el('<div class="mp-seg"></div>');
+      [['day', 'Just ' + mpDayName(day)], ['always', 'From now on']].forEach(([k, lbl]) => {
+        const b = el(`<button class="${scope === k ? 'on' : ''}">${esc(lbl)}</button>`);
+        b.onclick = () => { _mp.scope = k; render(); };
+        seg.appendChild(b);
+      });
+      modal.appendChild(seg);
+      modal.appendChild(el(`<div class="mp-hint">${scope === 'always'
+        ? 'Their regular cleaner changes — every day from today, already planned or not.'
+        : 'Only ' + esc(mpDayName(day)) + '. Their regular cleaner stays the same.'}</div>`));
+    }
+    // WHO. Big buttons, how many each already has, whoever has it now marked.
+    modal.appendChild(el(`<div class="mp-label">Give ${open.length === 1 ? 'it' : 'them'} to</div>`));
+    const grid = el('<div class="mp-people"></div>');
+    const dayJobs = planJobs(day);
+    let people;
+    if (scope === 'always') {
+      people = roomOwnerGroups().map((g) => ({ id: g.id, ids: g.ids, name: g.name,
+        n: (state.servicedUnits || []).filter((u) => !u.paused && g.ids.indexOf(u.usualTo) >= 0).length }));
+    } else {
+      people = planColumnPeople(day, dayJobs).map((p) => ({ id: p.id, ids: [p.id], name: tvName(p),
+        n: dayJobs.filter((j) => j.assignedTo === p.id).length,
+        inAt: day === workToday() && hikArrivals[p.id] ? hikArrivals[p.id].time : null }));
+    }
+    const curOf = (j) => scope === 'always' ? ((mpUnitOf(j) || {}).usualTo || '') : (j.assignedTo || '');
+    const sameHolder = [...new Set(open.map(curOf))];
+    people.forEach((g) => {
+      const has = sameHolder.length === 1 && g.ids.indexOf(sameHolder[0]) >= 0;
+      const b = el(`<button class="mp-person${has ? ' has' : ''}"><span class="mp-pn">${esc(g.name)}</span>`
+        + `<span class="mp-pc">${has ? 'has it now · ' : ''}${g.n} ${scope === 'always' ? (g.n === 1 ? 'room' : 'rooms') : (g.n === 1 ? 'job' : 'jobs')}`
+        + `${g.inAt ? ' · in ' + esc(g.inAt) : ''}</span></button>`);
+      b.onclick = () => mpGive(g.id, g.name);
+      grid.appendChild(b);
+    });
+    if (scope === 'day') {
+      const b = el(`<button class="mp-person nobody"><span class="mp-pn">Nobody yet</span><span class="mp-pc">back to Not handed out</span></button>`);
+      b.onclick = () => mpGive('', 'Not handed out');
+      grid.appendChild(b);
+    }
+    modal.appendChild(grid);
+  }
+
+  const row = el('<div class="mp-actions"></div>');
+  if (open.length && allUnits && !past) {
+    const off = el(`<button class="mp-off">Take ${open.length === 1 ? 'it' : 'them'} off ${esc(mpDayName(day))}</button>`);
+    off.onclick = () => {
+      const keys = open.map((j) => j.key);
+      const undo = mpTakeOff(day, keys);
+      mpSetUndo(open.map((j) => mpShort(j.label)).join(', ') + ' taken off ' + mpDayName(day), undo);
+      _mp = null; _planSelect = null; render();
+    };
+    row.appendChild(off);
+  }
+  const cancel = el('<button class="modal-skip" style="flex:1">Cancel</button>');
+  cancel.onclick = closeMovePanel;
+  row.appendChild(cancel);
+  modal.appendChild(row);
+  overlay.appendChild(modal);
+  return overlay;
+
+  function mpGive(pid, name) {
+    const keys = open.map((j) => j.key);
+    const what = open.map((j) => mpShort(j.label)).join(', ');
+    let undo;
+    if (scope === 'always') undo = mpGiveForGood(open.map((j) => j.refId), pid || null);
+    else undo = mpGiveForDay(day, keys, pid || null);
+    mpSetUndo(what + ' → ' + name + (scope === 'always' ? ', from now on' : ', ' + mpDayName(day)), undo);
+    _mp = null; _planSelect = null; render();
+  }
+}
+
+// A PERSON'S PANEL: tap their name on the board. Off for the day (their rooms dealt round
+// the rest), or pick their rooms to move some of them by hand.
+function personPanel() {
+  const { day, pid } = _mpPerson;
+  const p = (state.staff || []).find((x) => x.id === pid);
+  const overlay = el('<div class="modal-overlay"></div>');
+  overlay.onclick = (e) => { if (e.target === overlay) closeMovePanel(); };
+  if (!p) { _mpPerson = null; return el('<div></div>'); }
+  const modal = el('<div class="modal mp"></div>');
+  const theirs = planJobs(day).filter((j) => j.assignedTo === pid);
+  const first = String(p.name).split(' ')[0];
+  modal.appendChild(el(`<div class="mp-title">${esc(p.name)}</div>`));
+  const arr = day === workToday() ? hikArrivals[pid] : null;
+  modal.appendChild(el(`<div class="mp-now">${theirs.length} job${theirs.length === 1 ? '' : 's'} ${esc(mpDayName(day))}`
+    + (day === workToday() ? (arr ? ` · <span style="color:#86efac">in ${esc(arr.time)}${arr.out ? ', out ' + esc(arr.out) : ''}</span>`
+      : ' · <span style="color:#fbbf24">not badged in</span>') : '') + `</div>`));
+  const rooms = theirs.filter((j) => j.kind === 'unit');
+  if (rooms.length && day >= workToday()) {
+    const off = el(`<button class="mp-big">${esc(first)} is off ${esc(mpDayName(day))} — share out their ${rooms.length} room${rooms.length === 1 ? '' : 's'}</button>`);
+    off.onclick = () => {
+      const r = sharePersonsRoomsOut(day, pid);
+      _mpPerson = null;
+      hikSyncMsg = r.stranded
+        ? { err: true, text: 'Shared out ' + r.moved + ' — ' + r.stranded + ' left in Not handed out for you to place.' }
+        : { text: 'Shared ' + r.moved + ' room' + (r.moved === 1 ? '' : 's') + ' of ' + first + "'s round the rest." };
+      render();
+    };
+    modal.appendChild(off);
+    modal.appendChild(el(`<div class="mp-hint">Dealt evenly round whoever else is on ${esc(mpDayName(day))}. Anything nobody can take stays in Not handed out.</div>`));
+  }
+  if (theirs.length) {
+    const pick = el(`<button class="mp-big alt">Move some of ${esc(first)}'s rooms…</button>`);
+    pick.onclick = () => { _mpPerson = null; _planSelect = theirs.map((j) => j.key); render(); };
+    modal.appendChild(pick);
+  }
+  const row = el('<div class="mp-actions"></div>');
+  const cancel = el('<button class="modal-skip" style="flex:1">Close</button>');
+  cancel.onclick = closeMovePanel;
+  row.appendChild(cancel);
+  modal.appendChild(row);
+  overlay.appendChild(modal);
+  return overlay;
+}
+
 function planBoard(day) {
   const plan = getPlan(day);
   const jobs = Object.entries(plan).map(([key, j]) => ({ key, ...j }));
@@ -10244,89 +10538,134 @@ function planBoard(day) {
     wrap.appendChild(el('<div style="color:#7f9abf;font-size:13px;padding:6px 2px">Nothing laid out for this day yet.</div>'));
     return wrap;
   }
+  const isToday = day === workToday();
+  const selecting = Array.isArray(_planSelect);
+
+  // HOW TO USE IT, IN ONE LINE — and the switch for doing several at once.
+  const bar = el('<div class="pb-bar"></div>');
+  bar.appendChild(el(`<div class="pb-hint">${selecting
+    ? 'Tap the rooms to move, then <b>Move</b> at the bottom.'
+    : 'Tap a room to move it, or a name to share out their rooms.'}</div>`));
+  const selBtn = el(`<button class="pb-sel${selecting ? ' on' : ''}">${selecting ? '✕ Stop selecting' : '☐ Select several'}</button>`);
+  selBtn.onclick = () => { _planSelect = selecting ? null : []; render(); };
+  bar.appendChild(selBtn);
+  wrap.appendChild(bar);
+
   const cols = el('<div class="bd-cols"></div>');
-  const byId = {};
-  (state.servicedUnits || []).forEach((u) => { byId[u.id] = u; });
-  // ONLY WHO THE ROTA HAS IN ON THAT DAY. An empty column for a leader who is at home is
-  // an invitation to drop a room on them. Anybody already holding a job on the day keeps
-  // their column whatever the rota says — a filter must not make work look unhanded.
-  const holders = new Set(jobs.map((j) => j.assignedTo).filter(Boolean));
-  const people = cleaningStaff().filter((p) => p.isLeader
-    && (onDutyForDay(p, day) || holders.has(p.id)));
+  const people = planColumnPeople(day, jobs);
   const buckets = { __none__: [] };
   people.forEach((p) => { buckets[p.id] = []; });
   jobs.forEach((j) => { (buckets[j.assignedTo && buckets[j.assignedTo] ? j.assignedTo : '__none__']).push(j); });
 
+  // Early rooms first and red, then rooms, then walks of the building — the order on
+  // screen is the order to work in.
+  const rank = (j) => { const u = mpUnitOf(j); return u && timeSlot(u) === 'early' ? 0 : j.kind === 'unit' ? 1 : 2; };
   const order = ['__none__'].concat(people.map((p) => p.id));
   order.forEach((pid) => {
     const mine = buckets[pid] || [];
     const none = pid === '__none__';
     if (!mine.length && none) return;                 // nothing unhanded is nothing to show
-    const col = el(`<div class="bd-col${none ? ' none' : ''}${_picked ? ' drop' : ''}"></div>`);
+    const col = el(`<div class="bd-col${none ? ' none' : ''}"></div>`);
     col.setAttribute('data-plandrop', pid);
-    col.addEventListener('click', () => {
-      if (!_picked || !_picked.planKey) return;
-      setPlanAssignee(day, _picked.planKey, none ? '' : pid);
-      _picked = null;
-    });
-    const hd = el('<div class="bd-hd"></div>');
+    const hd = el(`<div class="bd-hd${none ? '' : ' pb-name'}"></div>`);
     const who = people.find((p) => p.id === pid);
     hd.appendChild(el(`<div class="bd-who">${esc(none ? 'NOT HANDED OUT' : who.name)}</div>`));
-    hd.appendChild(el(`<div class="bd-count">${mine.length}</div>`));
+    hd.appendChild(el(`<div class="bd-count">${mine.length}${none ? '' : ' ›'}</div>`));
+    if (isToday && !none) {
+      const arr = hikArrivals[pid];
+      hd.appendChild(el(arr ? `<div class="bd-at">In ${esc(arr.time)}${arr.out ? ' · out ' + esc(arr.out) : ''}</div>`
+        : `<div class="bd-at none">Not badged in yet</div>`));
+    }
+    if (!none) hd.onclick = () => { _mpPerson = { day, pid }; _mp = null; render(); };
     col.appendChild(hd);
     const row = el('<div class="bd-jobs"></div>');
-    mine.sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true }))
+    mine.sort((a, b) => (rank(a) - rank(b))
+      || String(a.label).localeCompare(String(b.label), undefined, { numeric: true }))
       .forEach((j) => {
-        const u = j.kind === 'unit' ? byId[j.refId] : null;
-        const air = u && unitType(u) === 'airbnb';
-        const cls = j.kind !== 'unit' ? 'area' : air ? 'air' : '';
-        const held = _picked && _picked.planKey === j.key;
-        const chip = el(`<div class="bd-job ${cls}${held ? ' held' : ''}"></div>`);
-        chip.appendChild(el(`<span class="bd-lbl" style="cursor:default">`
-          + `${esc(String(j.label).replace(/^Unit\s+/, ''))}</span>`));
-        const grip = el(`<button class="bd-grip" title="Drag onto somebody, or tap then tap a person">⠿</button>`);
+        const u = mpUnitOf(j);
+        const done = isToday && planJobDone(j);
+        const cls = done ? 'done' : j.kind !== 'unit' ? 'area'
+          : u && timeSlot(u) === 'early' ? 'early' : u && unitType(u) === 'airbnb' ? 'air' : '';
+        const picked = selecting && _planSelect.indexOf(j.key) >= 0;
+        const chip = el(`<button class="bd-job pb-chip ${cls}${picked ? ' picked' : ''}">`
+          + `<span class="bd-lbl">${picked ? '✓ ' : ''}${esc(mpShort(j.label))}</span></button>`);
+        // A MOUSE CAN STILL DRAG IT onto a column; a finger dragging is the page scrolling.
         let from = null, moved = false;
-
-        grip.addEventListener('pointerdown', (e) => {
+        chip.addEventListener('pointerdown', (e) => {
+          if (e.pointerType !== 'mouse' || e.button) return;
           from = { x: e.clientX, y: e.clientY }; moved = false;
-          if (grip.setPointerCapture) grip.setPointerCapture(e.pointerId);
         });
-        grip.addEventListener('pointermove', (e) => {
+        chip.addEventListener('pointermove', (e) => {
           if (!from) return;
           if (!moved && Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) < 8) return;
+          if (!moved && chip.setPointerCapture) { try { chip.setPointerCapture(e.pointerId); } catch (err) {} }
           moved = true;
-          dragGhost(String(j.label).replace(/^Unit\s+/, ''));
+          dragGhost(mpShort(j.label));
           moveGhost(e.clientX, e.clientY);
           e.preventDefault();
         });
-        grip.addEventListener('pointerup', (e) => {
+        chip.addEventListener('pointerup', (e) => {
+          if (!from) return;
           clearGhost();
           if (moved) {
             const t = document.elementFromPoint(e.clientX, e.clientY);
             const drop = t && t.closest && t.closest('[data-plandrop]');
-            if (drop) {
-              const to = drop.getAttribute('data-plandrop');
-              setPlanAssignee(day, j.key, to === '__none__' ? '' : to);
+            const to = drop && drop.getAttribute('data-plandrop');
+            if (to && to !== (j.assignedTo || '__none__')) {
+              if (done) showInfo(mpShort(j.label) + ' is already cleaned', 'It stays with whoever cleaned it.');
+              else {
+                const toId = to === '__none__' ? '' : to;
+                const undo = mpGiveForDay(day, [j.key], toId || null);
+                const p = people.find((x) => x.id === toId);
+                mpSetUndo(mpShort(j.label) + ' → ' + (p ? p.name : 'Not handed out') + ', ' + mpDayName(day), undo);
+                render();
+              }
             }
-          } else {
-            _picked = (_picked && _picked.planKey === j.key) ? null : { planKey: j.key, label: j.label };
-            render();
+            chip.dataset.dragged = '1';
           }
           from = null; moved = false;
         });
-        grip.addEventListener('pointercancel', () => { clearGhost(); from = null; moved = false; });
-        chip.appendChild(grip);
+        chip.addEventListener('pointercancel', () => { clearGhost(); from = null; moved = false; });
+        chip.onclick = (e) => {
+          e.stopPropagation();
+          if (chip.dataset.dragged) { delete chip.dataset.dragged; return; }
+          if (Array.isArray(_planSelect)) {
+            const i = _planSelect.indexOf(j.key);
+            if (i >= 0) _planSelect.splice(i, 1); else _planSelect.push(j.key);
+            render();
+            return;
+          }
+          openMovePanel(day, [j.key]);
+        };
         row.appendChild(chip);
       });
     col.appendChild(row);
     cols.appendChild(col);
   });
   wrap.appendChild(cols);
-  wrap.appendChild(el(`<div style="font-size:11px;color:#6f8ab0;margin-top:10px">`
-    + `Drag a job by its ⠿ grip onto whoever should have it — or tap the grip, then tap a person. `
-    + `Drop it on NOT HANDED OUT to take it off somebody.</div>`));
+
+  // SEVERAL PICKED: one bar along the bottom, one button.
+  if (selecting) {
+    const live = _planSelect.filter((k) => plan[k]);
+    const sb = el(`<div class="pb-selbar"></div>`);
+    sb.appendChild(el(`<div class="pb-seln">${live.length ? live.length + ' picked' : 'Tap rooms to pick them'}</div>`));
+    const go = el(`<button class="pb-go"${live.length ? '' : ' disabled'}>Move ${live.length || ''} ›</button>`);
+    go.onclick = () => { if (live.length) openMovePanel(day, live); };
+    sb.appendChild(go);
+    wrap.appendChild(sb);
+  }
   return wrap;
 }
+// Undo, along the bottom for a few seconds after every move.
+function mpUndoBar() {
+  const u = _mpUndo;
+  const bar = el(`<div class="mp-undo"><span>✓ ${esc(u.text)}</span></div>`);
+  const b = el('<button>Undo</button>');
+  b.onclick = mpRunUndo;
+  bar.appendChild(b);
+  return bar;
+}
+
 
 function viewPlan() {
   const wrap = el('<div class="body"></div>');
@@ -10355,7 +10694,7 @@ function viewPlan() {
   // room as it can, because everything under it is that day's work — and what is under
   // it now is the board, so the day picker must not be the biggest thing on the screen.
   const quick = el('<div style="display:flex;gap:6px;margin-bottom:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end"></div>');
-  const jump = (lbl, key, on) => { const b = el(`<button class="bd-tab ${on ? 'on' : ''}" style="flex:0 1 auto;min-width:0;padding:8px 12px;font-size:12px">${lbl}</button>`); b.onclick = () => { planDay = key; render(); }; return b; };
+  const jump = (lbl, key, on) => { const b = el(`<button class="bd-tab ${on ? 'on' : ''}" style="flex:0 1 auto;min-width:0;padding:8px 12px;font-size:12px">${lbl}</button>`); b.onclick = () => { planDay = key; _planSelect = null; render(); }; return b; };
   // Backwards as well as forwards: "what was 704 actually put on?" is a question
   // worth being able to answer, and the day picker used to refuse to go behind today.
   const yday = shiftDay(workToday(), -1);
@@ -10363,7 +10702,7 @@ function viewPlan() {
   quick.appendChild(jump('Today', workToday(), isToday));
   quick.appendChild(jump('Tomorrow', tomorrowKey(), isTomorrow));
   const dayIn = el(`<input type="date" value="${esc(day)}" min="${esc(shiftDay(workToday(), -KEEP_DAYS))}" style="flex:0 0 auto;width:150px;background:#16233a;color:#eaf1fb;border:1px solid #3d557f;border-radius:8px;padding:7px 9px;font-size:13px">`);
-  dayIn.onchange = (e) => { planDay = e.target.value || null; render(); };
+  dayIn.onchange = (e) => { planDay = e.target.value || null; _planSelect = null; render(); };
   quick.appendChild(dayIn);
   wrap.appendChild(quick);
 
@@ -10376,6 +10715,15 @@ function viewPlan() {
 
   // THE DAY, AS THE BOARD. The same columns, chips and grips as today's screen, so
   // moving a room from one person to another is one gesture wherever you are.
+  // WHICH DAY AND HOW MUCH, right above the board it describes.
+  {
+    const n = planJobs(day);
+    const nr = n.filter((j) => j.kind === 'unit').length, na = n.length - nr;
+    const head = el('<div class="pb-head"></div>');
+    head.appendChild(el(`<div class="pb-day">${esc(dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}</div>`));
+    head.appendChild(el(`<div class="pb-n">${nr} room${nr === 1 ? '' : 's'}${na ? ` · ${na} area${na === 1 ? '' : 's'}` : ''}</div>`));
+    wrap.appendChild(head);
+  }
   wrap.appendChild(planBoard(day));
 
   // THE ONE BUTTON.
@@ -10398,142 +10746,13 @@ function viewPlan() {
 
   if (hikSyncMsg) wrap.appendChild(el(`<div class="section-label" style="color:${hikSyncMsg.err ? '#dc2626' : '#15803d'}">${esc(hikSyncMsg.text)}</div>`));
 
-  // THE DAY'S WORK, as one block. Grouped under each cleaner rather than listed
-  // room by room with a dropdown each: the old layout was two rows and a full-width
-  // select per room, so fourteen rooms was a long scroll and no use as a picture.
-  // This is what gets sent to the crew, so it reads as a rota — name, count, rooms.
   const jobs = planJobs(day);
   const rooms = jobs.filter((j) => j.kind === 'unit');
   const areas = jobs.filter((j) => j.kind !== 'unit');
-  const staffById = {};
-  (state.staff || []).forEach((p) => { staffById[p.id] = p; });
-
-  const head = el('<div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"></div>');
-  head.appendChild(el(`<div class="section-label" style="margin:0">${esc(dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}</div>`));
-  head.appendChild(el(`<div style="font-size:12px;color:#5f7189;font-weight:700;flex:0 0 auto">`
-    + `${rooms.length} room${rooms.length === 1 ? '' : 's'}${areas.length ? ` · ${areas.length} area${areas.length === 1 ? '' : 's'}` : ''}</div>`));
-  wrap.appendChild(head);
 
   if (!jobs.length) {
     wrap.appendChild(el(`<div class="empty" style="padding:14px 0">Nothing on this day yet. Press the button above.</div>`));
   } else {
-    // Areas sit with whoever is doing them, not in a bucket of their own — the
-    // question is what one person's morning looks like, rooms and walks together.
-    const byWho = {};
-    [...rooms, ...areas].forEach((j) => { (byWho[j.assignedTo || ''] = byWho[j.assignedTo || ''] || []).push(j); });
-    const order = Object.keys(byWho).sort((a, b) => {
-      if (a === '') return 1; if (b === '') return -1;   // unhanded last, where it is noticed
-      return String((staffById[a] || {}).name || a).localeCompare(String((staffById[b] || {}).name || b));
-    });
-    const box = el('<div style="margin-top:6px"></div>');
-    order.forEach((id) => {
-      // Order is the instruction: the rooms a customer asked for first thing come
-      // first, so the list can be read top to bottom and worked in that order.
-      const slotOf = (j) => j.kind === 'unit'
-        ? timeSlot((state.servicedUnits || []).find((u) => u.id === j.refId)) : 'any';
-      const rank = (j) => slotOf(j) === 'early' ? 0 : j.kind === 'unit' ? 1 : 3;   // early, rooms, walks
-      const list = byWho[id].slice().sort((x, y) =>
-        (rank(x) - rank(y))
-        || String(x.label).localeCompare(String(y.label), undefined, { numeric: true }));
-      const nRooms = list.filter((j) => j.kind === 'unit').length;
-      const nAreas = list.length - nRooms;
-      const none = !id;
-      const p = staffById[id];
-      const name = none ? 'Not handed out' : ((p || {}).name || id);
-      // Same card as the roll call's clocked-in cleaners: name, a line under it,
-      // then the rooms as chips. That block is the one the office reads fastest.
-      const card = el(`<div class="person" data-plan-target="${esc(id)}" style="flex-direction:column;align-items:stretch;gap:8px"></div>`);
-      const info = el('<div class="person-info"></div>');
-      const lead = (p && p.isLeader) ? ` <span style="color:#d97706;font-size:12px;font-weight:700">★</span>` : '';
-      const nameRow = el(`<div style="display:flex;align-items:center;gap:8px"></div>`);
-      const withWho = none ? '' : withLabel(p, (x) => worksOnDay(x, day));
-      nameRow.appendChild(el(`<div class="person-name" style="flex:1">${esc(name)}${lead}`
-        + (withWho ? ` <span style="font-size:12px;font-weight:600;color:#5f7189">${esc(withWho)}</span>` : '')
-        + `</div>`));
-      // The sick-day button. Without it, moving five rooms means five taps and the
-      // plan gets abandoned in favour of improvising the morning.
-      if (!none) {
-        const off = el(`<button class="su-rm" style="flex:0 0 auto">Off — share out</button>`);
-        off.onclick = () => showConfirm(
-          name.split(' ')[0] + ' is off?',
-          `Their ${list.length} room${list.length === 1 ? '' : 's'} go back and are dealt round whoever else is `
-            + `on that day, evenly. Anything nobody is cleared for is left unhanded so you can see it.`,
-          () => {
-            const r = sharePersonsRoomsOut(day, id);
-            hikSyncMsg = r.stranded
-              ? { err: true, text: 'Shared out ' + r.moved + ' — ' + r.stranded + ' left for you to place.' }
-              : { text: 'Shared ' + r.moved + ' room' + (r.moved === 1 ? '' : 's') + ' round the rest.' };
-            render();
-          },
-          'Share them out', 'safe');
-        nameRow.appendChild(off);
-      }
-      info.appendChild(nameRow);
-      // On today, what the door reader saw — the same line the roll call shows, so
-      // you can tell at a glance who is actually in before moving work around.
-      const arr = (isToday && id) ? hikArrivals[id] : null;
-      const badged = arr
-        ? (arr.out ? `✓ In ${esc(arr.time)} <span style="color:#5b6a7f">·</span> Out ${esc(arr.out)}`
-                   : `✓ In ${esc(arr.time)} <span style="color:#5b6a7f">· still in</span>`)
-        : null;
-      const doneN = list.filter((j) => isToday && planJobDone(j)).length;
-      const earlyN = list.filter((j) => j.kind === 'unit'
-        && timeSlot((state.servicedUnits || []).find((u) => u.id === j.refId)) === 'early').length;
-      const counts = none ? `${list.length} still to hand out`
-        : `${nRooms} room${nRooms === 1 ? '' : 's'}${nAreas ? ` · ${nAreas} area${nAreas === 1 ? '' : 's'}` : ''}`
-          + (earlyN ? ` · <span style="color:#b91c1c">${earlyN} early</span>` : '')
-          + (doneN ? ` · ${doneN} done` : '');
-      if (badged) info.appendChild(el(`<div class="person-floors" style="color:#15803d;font-weight:600">${badged}</div>`));
-      else if (isToday && id && !badged) info.appendChild(el(`<div class="person-floors" style="color:#b45309;font-weight:600">Not badged in yet</div>`));
-      info.appendChild(el(`<div class="person-floors" style="color:${none ? '#b45309' : '#5f7189'};font-weight:600">${counts}</div>`));
-      card.appendChild(info);
-      const chips = el('<div style="display:flex;flex-wrap:wrap;gap:6px"></div>');
-      list.forEach((j) => {
-        const short = String(j.label).replace(/^Unit\s+/, '');
-        const isArea = j.kind !== 'unit';
-        const done = isToday && planJobDone(j);
-        // A room the customer asked for first thing. Called out wherever it is
-        // listed, so an uneven early round is visible rather than something you
-        // work out by reading every chip.
-        const early = j.kind === 'unit'
-          && timeSlot((state.servicedUnits || []).find((u) => u.id === j.refId)) === 'early';
-        // Exactly the roll call's chip: the room, and an ✕ that takes it off them.
-        // A walk of the building is green so it reads differently from a number.
-        const style = done ? ';background:#eef7f0;border-color:#15803d;color:#15803d;opacity:0.75'
-          : early ? ';background:#fee2e2;border-color:#dc2626;color:#b91c1c;font-weight:800'
-          : none ? ';border-color:#b45309;color:#b45309'
-          : isArea ? ';background:#15803d;border-color:#15803d;color:#ffffff' : '';
-        const mark = done ? ' ✓' : (none ? '' : ' ✕');
-        const c = el(`<button class="freqmini${none || isArea || done || early ? '' : ' on'}" style="flex:0 0 auto;padding:6px 11px;touch-action:none${style}">${early ? '🌅 ' : ''}${esc(short)}${mark}</button>`);
-        makeRoomDraggable(c, day, j.key, j.label, none);
-        chips.appendChild(c);
-      });
-      card.appendChild(chips);
-
-      // ...and the roll call's "+ Assign a room or area…", so a person can be given
-      // something without going and finding it first.
-      const spare = jobs.filter((x) => !x.assignedTo);
-      if (!none && spare.length) {
-        const sel = el('<select class="area-select"></select>');
-        sel.appendChild(el(`<option value="">+ Assign a room or area… (${spare.length} spare)</option>`));
-        const rms = spare.filter((x) => x.kind === 'unit');
-        const ars = spare.filter((x) => x.kind !== 'unit');
-        if (rms.length) {
-          const g = el(`<optgroup label="Rooms (${rms.length})"></optgroup>`);
-          rms.forEach((x) => g.appendChild(el(`<option value="${esc(x.key)}">${esc(x.label)}</option>`)));
-          sel.appendChild(g);
-        }
-        if (ars.length) {
-          const g = el(`<optgroup label="Communal areas (${ars.length})"></optgroup>`);
-          ars.forEach((x) => g.appendChild(el(`<option value="${esc(x.key)}">${esc(x.label)}</option>`)));
-          sel.appendChild(g);
-        }
-        sel.onchange = (e) => { if (e.target.value) setPlanAssignee(day, e.target.value, id); };
-        card.appendChild(sel);
-      }
-      box.appendChild(card);
-    });
-    wrap.appendChild(box);
 
     // Closing out the plan you made last night. Ticking fourteen rooms one at a time
     // is the same tap-per-job the roll call's close-out exists to avoid, and this is
@@ -18020,7 +18239,8 @@ function render() {
     dayBtn.onclick = () => setBoardDay(_boardDay ? 0 : 1);
     bar.appendChild(dayBtn);
     const reBtn = el(`<button class="tb-btn" style="border-color:#15803d;color:#86efac">⇄ Reassign</button>`);
-    reBtn.onclick = () => openReassign();
+    // ONE PLACE TO MOVE ROOMS: Plan a Day, on the day the board is showing.
+    reBtn.onclick = () => { planDay = shiftDay(workToday(), _boardDay || 0); setTab('plan'); };
     bar.appendChild(reBtn);
     // ...AND ONWARD FROM TOMORROW. Tomorrow answers "what is the next round", and the
     // question straight after it is "and then what" — which the board cannot answer,
@@ -18152,6 +18372,9 @@ function render() {
   }
 
   if (_reassign) app.appendChild(reassignSheet());
+  if (_mp) app.appendChild(movePanel());
+  if (_mpPerson) app.appendChild(personPanel());
+  if (_mpUndo && state.tab === 'plan') app.appendChild(mpUndoBar());
   if (_leaving) app.appendChild(leavingSheet());
 
   // --- Cover confirmation popup ---

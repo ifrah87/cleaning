@@ -118,8 +118,12 @@ const check = (n, ok, d) => { results.push([n, !!ok]); console.log((ok ? '  \x1b
       msg: (document.querySelector('.modal') || {}).textContent || '' };
   }, [T.t, T.t1]);
 
+  // Since 20 Dec 2026 the board's ⇄ Reassign opens Plan a Day on the day it is showing —
+  // one place to move rooms. The sheet itself stays for the Team page's "for good" list.
   check('the board has a ⇄ Reassign button', await tap('button.tb-btn', '⇄ Reassign'));
-  check('…which opens Reassign rooms on Today', (await st()).sheet);
+  check('…which opens Plan a Day on today', await page.evaluate((t) => state.tab === 'plan' && curPlanDay() === t, T.t));
+  await page.evaluate(() => { setTab('board'); openReassign('today'); }); await page.waitForTimeout(250);
+  check('the sheet still opens on Today', (await st()).sheet);
   await tap('.modal button.freqmini', '301'); await tap('.modal button.freqmini', '302');
   let s1 = await st();
   check('several rooms can be picked at once', /2 picked/.test(s1.msg), s1.msg.slice(0, 200));
