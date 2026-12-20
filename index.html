@@ -98,6 +98,14 @@
      Phones only - the laptop and the TV are untouched. Many sizes are set inline, so
      the text rule matches the inline style itself. */
   .mbar { display: none; }
+  .su-chev { display: none; }
+  @media (max-width: 560px) {
+    body:not(.tv) .su-fold:not(.open) .su-more { display: none !important; }
+    body:not(.tv) .su-phone { display: flex !important; }
+    body:not(.tv) .su-fold .su-foldhd { cursor: pointer; min-height: 40px; }
+    body:not(.tv) .su-fold .su-chev { display: block; flex: 0 0 auto; font-size: 22px; color: #6f8ab0; transition: transform 0.15s; }
+    body:not(.tv) .su-fold.open .su-chev { transform: rotate(90deg); }
+  }
   @media (max-width: 560px) {
     body:not(.tv) .freqmini, body:not(.tv) .freqpick, body:not(.tv) .su-rm, body:not(.tv) .su-edit,
     body:not(.tv) .tb-btn, body:not(.tv) .modal-skip { min-height: 40px; }
@@ -6372,19 +6380,39 @@ function roomOwnersPanel(wrap) {
   }
   box.appendChild(el(`<div style="font-size:12px;color:#5f7189;margin-bottom:8px">Tap a room, then tap who should clean it. `
     + `It changes from today on — today's board and every day already planned.</div>`));
-  const card = (title, list) => {
-    const c = el('<div style="border:1px solid #1e2f4d;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#101c30"></div>');
-    c.appendChild(el(`<div style="font-size:13px;font-weight:800;color:#eaf1fb;margin-bottom:6px">${esc(title)} `
+  // FIND A ROOM. "Who has 704?" was answered by reading every card. Type it: only the
+  // person holding it stays, opened, with the room lit.
+  const findQ = String(_ownerFind || '').trim().toLowerCase();
+  {
+    const f = el(`<input type="search" inputmode="search" placeholder="Find a room — e.g. 704" value="${esc(_ownerFind)}" `
+      + `style="width:100%;margin-bottom:8px;background:#101c30;color:#eaf1fb;border:1px solid #1e2f4d;border-radius:10px;padding:11px 12px;font-size:16px">`);
+    f.oninput = (e) => {
+      _ownerFind = e.target.value; render();
+      const again = document.querySelector('input[placeholder^="Find a room"]');
+      if (again) { again.focus(); const n = again.value.length; try { again.setSelectionRange(n, n); } catch (x) {} }
+    };
+    box.appendChild(f);
+  }
+  const hit = (u) => findQ && String(u.unit).toLowerCase().indexOf(findQ) >= 0;
+  const card = (title, list, key) => {
+    if (findQ && !list.some(hit)) return;
+    const open = !!findQ || _openOwners.has(key);
+    const c = el(`<div class="su-fold${open ? ' open' : ''}" style="border:1px solid #1e2f4d;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#101c30"></div>`);
+    const hd = el(`<div class="su-foldhd" style="display:flex;align-items:center;gap:8px"></div>`);
+    hd.onclick = () => { if (_openOwners.has(key)) _openOwners.delete(key); else _openOwners.add(key); c.classList.toggle('open'); };
+    hd.appendChild(el(`<div style="flex:1;min-width:0;font-size:13px;font-weight:800;color:#eaf1fb">${esc(title)} `
       + `<span style="font-size:11px;font-weight:700;color:#5f7189">${list.length} room${list.length === 1 ? '' : 's'}`
       // The early count beside the room count, red over the cap: the rule the office set
       // ("2 early rooms maximum") is checked here at a glance instead of by counting.
       + (() => { const e = list.filter((u) => timeSlot(u) === 'early').length; const over = e > earlyCap();
           return e ? ` · <span style="color:${over ? '#f87171' : '#fbbf24'}">🌅 ${e} early${over ? ' — over ' + earlyCap() : ''}</span>` : ''; })()
       + `</span></div>`));
-    const chips = el('<div style="display:flex;flex-wrap:wrap;gap:6px"></div>');
+    hd.appendChild(el(`<div class="su-chev">›</div>`));
+    c.appendChild(hd);
+    const chips = el('<div class="su-more" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div>');
     list.forEach((u) => {
       const t = eodTimetableOf(u);
-      const b = el(`<button class="freqmini" style="flex:0 0 auto;padding:7px 10px">${timeSlot(u) === 'early' ? '🌅 ' : ''}${esc(u.unit)}${u.fixed ? ' 📌' : ''}`
+      const b = el(`<button class="freqmini" style="flex:0 0 auto;padding:7px 10px${hit(u) ? ';background:#0284c7;border-color:#0284c7;color:#fff' : ''}">${timeSlot(u) === 'early' ? '🌅 ' : ''}${esc(u.unit)}${u.fixed ? ' 📌' : ''}`
         + (t === 'A' || t === 'B' ? ` <span style="opacity:0.6">${t}</span>` : '') + `</button>`);
       b.onclick = () => { _roomMove = u.id; render(); };
       chips.appendChild(b);
@@ -6397,10 +6425,11 @@ function roomOwnersPanel(wrap) {
   groups.forEach((g) => {
     const mine = rooms.filter((u) => g.ids.indexOf(u.usualTo) >= 0);
     mine.forEach((u) => seen.add(u.id));
-    card(g.name, mine);
+    card(g.name, mine, g.id);
   });
   const loose = rooms.filter((u) => !seen.has(u.id));
-  if (loose.length) card('No regular cleaner — shared out each day', loose);
+  if (loose.length) card('No regular cleaner — shared out each day', loose, 'loose');
+  if (findQ && !rooms.some(hit)) box.appendChild(el(`<div class="empty">No room matching "${esc(_ownerFind)}".</div>`));
   wrap.appendChild(box);
 
   if (_roomMove) {
@@ -10656,6 +10685,10 @@ const SHUT_BY_DEFAULT = ['airbnb'];
 const GROUP_SUB = { airbnb: 'a separate job, after the main round' };
 const ROOM_SEGMENTS = [['all', 'All'], ['airbnb', 'Airbnb'], ['office', 'Offices'], ['building', 'Buildings']];
 function roomsFilter() { return ROOM_SEGMENTS.some(([k]) => k === state.roomsFilter) ? state.roomsFilter : 'all'; }
+// Which rooms and people are opened up on this phone. Device-only, like _navStack.
+const _openRooms = new Set();
+const _openOwners = new Set();
+let _ownerFind = '';
 function viewRoomsHub() {
   const wrap = el('<div class="body"></div>');
   const cur = roomsFilter();
@@ -10786,7 +10819,16 @@ function viewRooms() {
     list.forEach(u => { const f = u.freq || 'daily'; tally[f] = (tally[f] || 0) + 1; });
     const spread = Object.keys(tally).sort((a, b) => tally[b] - tally[a])
       .map(f => `${tally[f]} ${FREQ_LABEL[f] || f}`).join(' · ');
-    const bulk = el(`<div style="margin:6px 0 4px"></div>`);
+    // ON A PHONE THE "ALL ROOMS AT ONCE" CONTROLS FOLD AWAY under one line, so the
+    // rooms themselves are what the page opens on.
+    const bulkKey = 'bulk:' + tk;
+    const bulkFold = el(`<div class="su-fold${_openRooms.has(bulkKey) ? ' open' : ''}" style="margin:6px 0 4px"></div>`);
+    const bulkHd = el(`<div class="su-foldhd su-phone" style="display:none;align-items:center;gap:8px;padding:6px 2px">`
+      + `<div style="flex:1;font-size:13px;font-weight:700;color:#9fb6d4">Change all ${list.length} at once</div><div class="su-chev">›</div></div>`);
+    bulkHd.onclick = () => { if (_openRooms.has(bulkKey)) _openRooms.delete(bulkKey); else _openRooms.add(bulkKey); bulkFold.classList.toggle('open'); };
+    bulkFold.appendChild(bulkHd);
+    const bulk = el(`<div class="su-more"></div>`);
+    bulkFold.appendChild(bulk);
     bulk.appendChild(el(`<div style="font-size:11px;color:#5b6a7f;font-weight:600;margin-bottom:6px">Now: ${esc(spread)} · <b>Set all:</b></div>`));
     const bulkBtns = el(`<div style="display:flex;gap:6px"></div>`);
     [['daily', 'Daily'], ['eod', 'Every other day'], ['weekly', 'Weekly']].forEach(([fk, lbl]) => {
@@ -10880,17 +10922,23 @@ function viewRooms() {
       }
       bulk.appendChild(loadRow);
     }
-    wrap.appendChild(bulk);
+    wrap.appendChild(bulkFold);
 
     list.forEach(u => {
       const due = unitDueToday(u);
       const nd = nextDueDate(u);
       const who = (state.staff || []).find(p => p.id === (u.usualTo || u.assignedTo));
       const lastBase = lastCleanDate(u);
-      const card = el(`<div class="su-card"></div>`);
+      const card = el(`<div class="su-card su-fold${_openRooms.has(u.id) ? ' open' : ''}"></div>`);
 
-      // Row 1: number + status
-      const top = el(`<div style="display:flex;align-items:center;gap:10px"></div>`);
+      // Row 1: number + status. ON A PHONE THIS LINE IS THE ROOM: one line each, and a
+      // tap opens the rest under it, the way a phone app lists things.
+      const top = el(`<div class="su-foldhd" style="display:flex;align-items:center;gap:10px"></div>`);
+      top.onclick = (e) => {
+        if (e.target.closest('button')) return;
+        if (_openRooms.has(u.id)) _openRooms.delete(u.id); else _openRooms.add(u.id);
+        card.classList.toggle('open');
+      };
       const num = el(`<div class="su-unit" style="font-size:16px;font-weight:800;min-width:56px" title="Right-click to remove">${esc(u.unit)}</div>`);
       removeOnRightClick(num, u.id);
       top.appendChild(num);
@@ -10909,7 +10957,9 @@ function viewRooms() {
       const tone = doneToday ? '#15803d' : noRecord ? '#b45309' : due ? '#15803d' : '#5b6a7f';
       mid.appendChild(el(`<div style="font-size:11px;color:${tone};font-weight:600">${esc(dueLabel)}</div>`));
       top.appendChild(mid);
+      top.appendChild(el(`<div class="su-chev">›</div>`));
       card.appendChild(top);
+      const more = el('<div class="su-more"></div>');
 
       // Row 2: frequency chips (set while allocating — remembered per room)
       const freqRow = el(`<div class="su-ctl" style="border-top:none;padding-top:8px;margin-top:6px"></div>`);
@@ -10918,7 +10968,7 @@ function viewRooms() {
         b.onclick = () => setUnitFreq(u.id, fk);
         freqRow.appendChild(b);
       });
-      card.appendChild(freqRow);
+      more.appendChild(freqRow);
 
       // Row 3: last-cleaned quick set
       const lcRow = el(`<div style="display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap"></div>`);
@@ -10940,7 +10990,8 @@ function viewRooms() {
       const rm = el(`<button class="su-rm" style="flex:0 0 auto;margin-left:auto">Remove</button>`);
       rm.onclick = () => removeServicedUnit(u.id);
       lcRow.appendChild(rm);
-      card.appendChild(lcRow);
+      more.appendChild(lcRow);
+      card.appendChild(more);
       wrap.appendChild(card);
       cards.push({ card, tk, hay: [u.unit, u.guest, u.note, schedLabel(u)].filter(Boolean).join(' ').toLowerCase() });
     });

@@ -127,6 +127,25 @@ const check = (n, ok, d) => { results.push([n, !!ok]); console.log((ok ? '  \x1b
   await page.locator('button[aria-label="Close"]').first().click(); await page.waitForTimeout(150);
   await page.evaluate(() => render());
   check('closed, it stays gone', await page.getByText('Use it as an app').count() === 0);
+  // One line per room and per person; a tap opens it; Find a room on Team.
+  await page.evaluate(() => {
+    const y = shiftDay(workToday(), -1);
+    state.staff.push({ id: 'p2', name: 'Abdirahman Ahmed Omar', crew: 'Team B', isCleaner: true, isLeader: true });
+    ['101', '704', '803'].forEach((n, i) => state.servicedUnits.push({ id: 'u' + n, unit: n, type: 'office', freq: 'daily', daysAuto: false, days: [0,1,2,3,4,5,6], lastCleaned: y, assignedTo: i ? 'p2' : 'p1', usualTo: i ? 'p2' : 'p1' }));
+    state.tab = 'rooms'; render();
+  });
+  const vis = (txt) => page.locator('button:visible', { hasText: txt }).count();
+  check('rooms start as one line each (no Remove showing)', await vis('Remove') === 0);
+  await page.locator('.su-foldhd', { hasText: '704' }).click();
+  check('a tap opens that room only', await vis('Remove') === 1 && await vis('Every other day') >= 1);
+  await page.locator('.su-foldhd', { hasText: 'Change all' }).first().click();
+  check('"Change all at once" opens the group controls', await vis('Cleaned today') === 1);
+  await page.evaluate(() => { state.tab = 'team'; render(); });
+  check('people start as one line each', await page.locator('button.freqmini:visible', { hasText: '704' }).count() === 0);
+  await page.locator('input[placeholder^="Find a room"]').fill('704'); await page.waitForTimeout(150);
+  const shown = await page.evaluate(() => [...document.querySelectorAll('.su-fold.open')].map((c) => c.textContent.slice(0, 40)));
+  check('Find a room leaves only the person holding it, opened', shown.length === 1 && /Abdirahman/.test(shown[0]), JSON.stringify(shown));
+  check('the box keeps focus while typing', await page.evaluate(() => document.activeElement && document.activeElement.placeholder.startsWith('Find a room')));
   check('no page errors', !errs.length, errs.join('\n'));
   await browser.close(); s0.close();
   const bad = results.filter((x) => !x[1]).length;
