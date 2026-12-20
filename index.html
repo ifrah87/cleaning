@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#f4f7fb">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0a1220">
 <meta name="apple-mobile-web-app-title" content="Cleaning">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -14,6 +14,9 @@
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  /* LIKE AN APP, NOT A WEB PAGE. Holding a room is how it is taken off; on a phone the
+     same hold also selected its text and popped the copy / look-up menu over it. */
+  button, .bd-job, .mbar, .header, .nav-drawer { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   html, body {
     background: #f4f7fb;
     color: #15202e;
@@ -4295,12 +4298,48 @@ function setTab(t, opts) {
     _navStack.push(state.tab);
     if (_navStack.length > 12) _navStack.shift();
   }
+  const moved = state.tab !== t;
+  // THE PHONE'S OWN BACK. Each page change is a step in the phone's history, so the
+  // back button (Android) and the swipe from the edge (iPhone app) go to the page before,
+  // instead of shutting the app.
+  // From the menu, the menu's own step becomes the page's, so one back is one page.
+  if (moved && !(opts && opts.back)) { if (_menuHist) _menuHist = false; else appHistoryPush(); }
+  else if (_menuHist && !(opts && opts.back)) { _menuHist = false; if (_histDepth > 0) { _histDepth -= 1; _skipPop = true; history.back(); } }
   state.tab = t; _assignPick = null; _roomMove = null; _reassign = null; _leaving = null; save(); render();
+  if (moved) window.scrollTo(0, 0);           // a new page opens at its top, as in an app
 }
 function goBack() {
   const prev = _navStack.pop();
   setTab(prev || 'board', { back: true });
 }
+// ‹ Back on screen and the phone's back must be the same step, or they drift apart.
+// Android's install offer, kept so the banner can show a real Install button.
+let _installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); _installPrompt = e; try { render(); } catch (x) {} });
+window.addEventListener('appinstalled', () => { _installPrompt = null; try { render(); } catch (x) {} });
+let _histDepth = 0, _menuHist = false, _skipPop = false;
+function openMenu() { _menuOpen = true; appHistoryPush(); _menuHist = _histDepth > 0; render(); }
+// Closing the menu with ✕ or a tap outside takes its step back out of the history too.
+function closeMenu() {
+  _menuOpen = false;
+  if (_menuHist) { _menuHist = false; if (_histDepth > 0) { _histDepth -= 1; _skipPop = true; history.back(); } }
+  render();
+}
+function appHistoryPush() {
+  if (typeof TV_MODE !== 'undefined' && TV_MODE) return;
+  try { history.pushState({ cleaningApp: true }, ''); _histDepth += 1; } catch (e) {}
+}
+function backTap() { if (_histDepth > 0) history.back(); else goBack(); }
+window.addEventListener('popstate', () => {
+  if (typeof TV_MODE !== 'undefined' && TV_MODE) return;
+  if (_skipPop) { _skipPop = false; return; }
+  if (_histDepth > 0) _histDepth -= 1;
+  // Something open on top closes first, as a phone's back does everywhere else.
+  if (_menuOpen) { _menuOpen = false; _menuHist = false; render(); return; }
+  if (typeof _search !== 'undefined' && _search) { _search = null; render(); return; }
+  if (_reassign || _leaving || _roomMove) { _reassign = null; _leaving = null; _roomMove = null; render(); return; }
+  goBack();
+});
 function resetCompletions() { showConfirm('Reset all completion checkmarks?', 'Attendance and assignments are kept.', () => { state.completions={}; save(); render(); }); }
 
 // --- Serviced unit actions ---
@@ -11177,7 +11216,7 @@ function navGrid(box, onPick) {
 function menuSheet() {
   const overlay = el('<div style="position:fixed;inset:0;z-index:900;background:rgba(10,18,32,0.55);'
     + 'display:flex;align-items:stretch;justify-content:flex-start"></div>');
-  overlay.onclick = (e) => { if (e.target === overlay) { _menuOpen = false; render(); } };
+  overlay.onclick = (e) => { if (e.target === overlay) closeMenu(); };
   const sheet = el('<div class="nav-drawer" style="width:min(380px,88vw);height:100%;overflow:auto;background:#101c30;'
     + 'border-right:1px solid #1e2f4d;box-shadow:8px 0 24px rgba(0,0,0,0.35);'
     + 'padding:calc(14px + env(safe-area-inset-top,0)) 14px calc(18px + env(safe-area-inset-bottom,0))"></div>');
@@ -11185,7 +11224,7 @@ function menuSheet() {
     + `<div style="flex:1;font-size:17px;font-weight:800;color:#eaf1fb">Go to</div></div>`);
   const x = el(`<button aria-label="Close" style="border:0;background:#16233a;color:#eaf1fb;border-radius:10px;`
     + `width:38px;height:38px;font-size:18px;cursor:pointer">✕</button>`);
-  x.onclick = () => { _menuOpen = false; render(); };
+  x.onclick = closeMenu;
   top.appendChild(x);
   sheet.appendChild(top);
   navGrid(sheet, (tab) => { _menuOpen = false; setTab(tab); });
@@ -11197,7 +11236,7 @@ function menuSheet() {
   sheet.appendChild(el(`<div style="font-size:10px;color:#8a99ab;margin-top:16px;text-align:center">`
     + `66-unit building · 11 floors${built ? ' · build ' + esc(built) : ''}</div>`));
   const shut = el(`<button class="modal-skip" style="width:100%;margin-top:12px">Close</button>`);
-  shut.onclick = () => { _menuOpen = false; render(); };
+  shut.onclick = closeMenu;
   sheet.appendChild(shut);
   overlay.appendChild(sheet);
   return overlay;
@@ -17838,11 +17877,11 @@ function render() {
   // first thing in the bar and it never moves: Back and the title follow it, so the
   // menu is in one place whatever screen you are on and whether or not Back is there.
   const menuBtn = el(`<button class="tb-btn" style="font-size:16px;padding:6px 12px">☰</button>`);
-  menuBtn.onclick = () => { _menuOpen = true; render(); };
+  menuBtn.onclick = openMenu;
   bar.appendChild(menuBtn);
   if (_navStack.length && state.tab !== 'board') {
     const back = el(`<button class="tb-btn">‹ Back</button>`);
-    back.onclick = goBack;
+    back.onclick = backTap;
     bar.appendChild(back);
   }
   const ROOMS_TITLE = { all: 'All Rooms', airbnb: 'Airbnb Rooms', office: 'Office Cleaning', building: 'Building Cleaning' };
@@ -17974,6 +18013,33 @@ function render() {
       + `Not today — these rooms appear on the board on ${esc(pretty.split(',')[0])}.</div>`));
   }
   app.appendChild(header);
+  // OPEN IT AS AN APP. In a browser tab the address bar and the browser's own buttons
+  // sit round the app; from the home screen it opens full screen like any other app.
+  // Phones only, never once it is installed, and gone for good on this phone once closed.
+  {
+    const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    const phone = window.innerWidth <= 560;
+    let hidden = false; try { hidden = localStorage.getItem('installNudgeHidden') === '1'; } catch (e) {}
+    if (phone && !standalone && !hidden) {
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const nb = el(`<div style="display:flex;align-items:center;gap:10px;margin:10px 14px 0;padding:10px 12px;`
+        + `border-radius:10px;background:#101c30;border:1px solid #1e2f4d"></div>`);
+      nb.appendChild(el(`<div style="flex:1;min-width:0;font-size:12px;font-weight:700;color:#cfe0f5">`
+        + (_installPrompt ? 'Install the app — it opens full screen from your home screen.'
+          : ios ? 'Use it as an app: tap Share <b>⬆</b> in Safari, then <b>Add to Home Screen</b>.'
+          : 'Use it as an app: open the browser menu <b>⋮</b>, then <b>Install app</b> or <b>Add to Home screen</b>.')
+        + `</div>`));
+      if (_installPrompt) {
+        const ib = el(`<button class="freqmini" style="flex:0 0 auto;padding:8px 12px;background:#0284c7;border-color:#0284c7;color:#fff">Install</button>`);
+        ib.onclick = async () => { try { _installPrompt.prompt(); await _installPrompt.userChoice; } catch (e) {} _installPrompt = null; render(); };
+        nb.appendChild(ib);
+      }
+      const xb = el(`<button class="freqmini" aria-label="Close" style="flex:0 0 auto;padding:8px 12px">✕</button>`);
+      xb.onclick = () => { try { localStorage.setItem('installNudgeHidden', '1'); } catch (e) {} render(); };
+      nb.appendChild(xb);
+      app.appendChild(nb);
+    }
+  }
   // Said once, at the top, and it stays until it is taken. One tap: the office should
   // never have to know what a hard refresh is.
   if (_newBuild) {
@@ -18029,7 +18095,7 @@ function render() {
       mbar.appendChild(b);
     });
     const more = el(`<button><span class="ic">☰</span>More</button>`);
-    more.onclick = () => { _menuOpen = true; render(); };
+    more.onclick = openMenu;
     mbar.appendChild(more);
     app.appendChild(mbar);
   }
