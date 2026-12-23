@@ -10637,6 +10637,21 @@ function planBoard(day) {
           }
           openMovePanel(day, [j.key]);
         };
+        // RIGHT-CLICK A ROOM TO SKIP IT FOR THE DAY. Ifrah, 23 Dec: "I want to be able to
+        // right click to skip the day". The board has had it since November; Plan a Day
+        // didn't, so a right-click there only got the browser's own menu. Same take-off
+        // as the panel's button — today is a skip (back on its next day, not missed), a
+        // day ahead comes off that day's plan — with the Undo bar, not a confirm, like
+        // every other change on this page. A room already cleaned, or a day already gone,
+        // has nothing to skip.
+        chip.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          if (j.kind !== 'unit' || !u || day < workToday()) return;
+          if (done) { showInfo(mpShort(j.label) + ' is already cleaned', 'Untick it first if it was not.'); return; }
+          const undo = mpTakeOff(day, [j.key]);
+          mpSetUndo(mpShort(j.label) + ' skipped, ' + mpDayName(day), undo);
+          render();
+        });
         row.appendChild(chip);
       });
     col.appendChild(row);
