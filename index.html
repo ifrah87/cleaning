@@ -7577,6 +7577,20 @@ function toggleSkipToday(id) {
   save(); render();
 }
 const skippedToday = (u) => skippedOn(u, workToday());
+// TAKE IT OFF TODAY, AND ONLY THAT. toggleSkipToday is the ↺ as well as the skip, so a
+// "take it off" on a room already skipped put it BACK — right-click 301 a second time
+// because it was still showing, and it came back on for real. Every take-off asks for
+// this instead; only the ↺ buttons toggle.
+function skipRoomToday(id) {
+  const u = (state.servicedUnits || []).find((x) => x.id === id);
+  if (!u || skippedToday(u)) {
+    // Already skipped: just make sure nothing of today's plan still holds it.
+    if (u) { const day = workToday(), k = planKey('unit', u.id), plan = getPlan(day);
+      if (plan[k]) { delete plan[k]; markPlanDropped(day, k); stampPlanEdit(day); save(); render(); } }
+    return;
+  }
+  toggleSkipToday(id);
+}
 // PUTTING A ROOM BACK ON TODAY IS ONE THING, HOWEVER YOU ASK FOR IT. Ifrah, 16 Dec:
 // "when I delete a room from the schedule why can't I add it again". Taking a room off
 // today leaves two marks — the skip on the room and the "taken off by hand" headstone on
@@ -7652,7 +7666,13 @@ function plannedRoomsToday() {
   const areasById = {};
   areasInterior().forEach((a) => { areasById[a.id] = a; });
   // A room off the roll call counts only when somebody handed it out for the day.
+  // A ROOM SKIPPED TODAY IS OFF TODAY, PLAN OR NO PLAN. Ifrah, 23 Dec: "why can't I
+  // remove 301 from the screen". 301 was skipped and on the taken-off list, and still on
+  // the board: the plan for the day and the missed-work carry below both put it back,
+  // because neither asked about the skip. A skip is the office saying "not today" after
+  // the plan was drawn up, so it outranks the plan. Putting it back (↺) clears the skip.
   const rooms = jobs.filter((j) => j.kind === 'unit' && byId[j.refId] && !byId[j.refId].paused
+    && !skippedOn(byId[j.refId], day)
     && (onRollCall(byId[j.refId]) || j.byHand)).map((j) => byId[j.refId]);
   const areas = jobs.filter((j) => j.kind !== 'unit').map((j) => areasById[j.refId]).filter(Boolean);
 
@@ -7669,7 +7689,7 @@ function plannedRoomsToday() {
     Object.values(state.plans[d]).forEach((j) => {
       if (j.kind === 'unit') {
         const u = byId[j.refId];
-        if (!u || seen.has(u.id) || !onRollCall(u) || u.paused) return;
+        if (!u || seen.has(u.id) || !onRollCall(u) || u.paused || skippedOn(u, day)) return;
         // Pinned rooms used to be skipped here — they "live on their own days", so a
         // missed one waited for the next. Reversed 2026-08-28 with the same reasoning as
         // dueOnDayFrom: planned, never done, still needs doing.
@@ -9962,7 +9982,7 @@ function moveJobSheet(day) {
   // ahead has nothing to skip yet, and taking it off that day already does the job.
   if (isToday && j.kind === 'unit') {
     const sk = el('<button class="modal-confirm" style="background:#475569">Skip today — back on its next day</button>');
-    sk.onclick = () => { _movePick = null; toggleSkipToday(j.refId); };
+    sk.onclick = () => { _movePick = null; skipRoomToday(j.refId); };
     row.appendChild(sk);
   }
   modal.appendChild(row);
@@ -10367,7 +10387,7 @@ function mpTakeOff(day, keys) {
     const u = mpUnitOf(j);
     if (!u) return;
     gone.push({ id: u.id, label: j.label, who: j.assignedTo || null });
-    if (day === workToday()) toggleSkipToday(u.id); else takeRoomOffDay(day, u.id);
+    if (day === workToday()) skipRoomToday(u.id); else takeRoomOffDay(day, u.id);
   });
   return () => {
     gone.forEach((g) => {
@@ -11784,7 +11804,7 @@ function viewTick() {
           if (cleanedToday(pu)) { showInfo('Unit ' + room + ' is ticked as cleaned', 'Tap it to untick it first, then skip it.'); return; }
           showConfirm('Skip ' + room + ' today?',
             'It comes off today\'s board and is back on its next day. It does not count as missed, and nobody else\'s rooms move.\n\nChanged your mind? Tap ↺ on it under the board, or under Skipped today on Roll Call.',
-            () => { _picked = null; toggleSkipToday(pu.id); }, 'Skip it', 'safe');
+            () => { _picked = null; skipRoomToday(pu.id); }, 'Skip it', 'safe');
         };
         hand.appendChild(skip);
       } else {
@@ -12250,7 +12270,7 @@ function viewTick() {
             if (j.done) { showInfo(j.label + ' is ticked as cleaned', 'Tap it to untick it first, then hold it again.'); return; }
             showConfirm('Take ' + String(j.label).replace(/^Unit\s+/, '') + ' off today?',
               'It comes off the board and goes back on its next day. It does not count as missed, and nobody else\'s rooms move.\n\nChanged your mind? Tap ↺ on it under the board, or under Skipped today on Roll Call.',
-              () => toggleSkipToday(u.id), 'Take it off', 'safe');
+              () => skipRoomToday(u.id), 'Take it off', 'safe');
           };
           let holdT = null, hx = 0, hy = 0, holdFired = false;
           const dropHold = () => { clearTimeout(holdT); holdT = null; };

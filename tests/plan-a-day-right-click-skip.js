@@ -105,6 +105,28 @@ const body = `
   check('a room already cleaned today is not skipped', (await st()).tr3);
   await page.evaluate(() => { document.querySelectorAll('.modal-overlay').forEach((o) => o.remove()); });
 
+  // 301 ON 23 DEC: skipped, yet carried from days it was planned and not cleaned, and
+  // still in today's plan — and a second take-off put it back on.
+  x = await page.evaluate((T) => {
+    const y1 = shiftDay(T.t, -1), y2 = shiftDay(T.t, -2);
+    const u = state.servicedUnits.find((v) => v.id === 'r1');
+    u.lastCleaned = shiftDay(T.t, -3);
+    [y1, y2].forEach((d) => { state.plans[d] = { 'unit:r1': { kind: 'unit', refId: 'r1', label: 'Unit 301', assignedTo: 'p1', auto: true } }; });
+    skipRoomToday('r1');
+    // the plan for today gets it back the way a synced copy did
+    getPlan(T.t)['unit:r1'] = { kind: 'unit', refId: 'r1', label: 'Unit 301', assignedTo: 'p1' };
+    const onList = () => todaysRoomList().some((v) => v.id === 'r1');
+    const a = { skipped: skippedOn(u, T.t), onList: onList() };
+    skipRoomToday('r1');                       // taken off a second time
+    a.stillSkipped = skippedOn(u, T.t); a.onList2 = onList(); a.planGone = !getPlan(T.t)['unit:r1'];
+    toggleSkipToday('r1');                     // ↺ puts it back
+    a.back = onList() && !skippedOn(u, T.t);
+    return a;
+  }, T);
+  check('a skipped room is off today even when planned and carried', x.skipped && !x.onList, JSON.stringify(x));
+  check('taking it off again does not put it back', x.stillSkipped && !x.onList2 && x.planGone, JSON.stringify(x));
+  check('↺ still puts it back', x.back, JSON.stringify(x));
+
   check('no console errors', errs.filter((e) => !/airbnb-stays|ERR_FAILED/.test(e)).length === 0, errs.join(' | '));
   const failed = results.filter((r) => !r[1]).length;
   console.log((results.length - failed) + ' passed, ' + failed + ' failed');
