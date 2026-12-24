@@ -1126,6 +1126,7 @@ const STATUS = {
   late:    { label: 'LATE', color: '#b45309' },
   noshow:  { label: 'NO-SHOW', color: '#dc2626' },
   sick:    { label: 'SICK', color: '#9333ea' },
+  holiday: { label: 'HOLIDAY', color: '#0f766e' },
   off:     { label: 'OFF', color: '#5b6a7f' },
 };
 const STATUS_ORDER = ['present', 'late', 'noshow', 'sick', 'off'];
@@ -1142,7 +1143,7 @@ const STATUS_ORDER = ['present', 'late', 'noshow', 'sick', 'off'];
 //
 // The rota (worksOn) still answers "is this a day they are due in"; this answers "are
 // they here today", and off belongs on that side of the line.
-const AWAY = ['noshow', 'sick', 'off'];
+const AWAY = ['noshow', 'sick', 'holiday', 'off'];
 const isAway = (pid) => AWAY.includes(state.attendance[pid] || 'present');
 
 // SICK IS A STATEMENT ABOUT ONE DAY. state.attendance is one word per person with no date
@@ -1167,7 +1168,225 @@ function expireAttendance() {
     if (!on) { state.attendanceOn[pid] = day; changed = true; return; }
     if (on !== day) { state.attendance[pid] = 'present'; delete state.attendanceOn[pid]; changed = true; }
   });
+  // A BOOKED ABSENCE MARKS ITSELF, every morning it runs — see bookAway. Written into
+  // today's attendance so every screen that already asks "are they away" gets the answer.
+  (state.staff || []).forEach((p) => {
+    const a = awayOn(p, day);
+    const want = a ? a.kind : lateStartOn(p, day) ? 'late' : '';
+    if (!want) return;
+    const cur = state.attendance[p.id] || 'present';
+    if (cur === want && state.attendanceOn[p.id] === day) return;
+    if (!a && cur !== 'present') return;      // marked sick this morning outranks "starting late"
+    state.attendance[p.id] = want; state.attendanceOn[p.id] = day; changed = true;
+  });
   return changed;
+}
+
+// SICK, ON HOLIDAY OR STARTING LATE, FOR DAYS AHEAD. Ifrah, 24 Dec: "I want to be able to
+// mark someone as sick or on holiday, or starting late". A tap on the Board says sick
+// for today only; this says it for a run of days, before they come.
+//   p.awayDays = [{ from, to, kind: 'sick' | 'holiday' }]   both days included
+//   p.lateOn   = { day: 'HH:MM' }
+// On the person, so it merges with them: the newest edit wins (see THE ROSTER MERGES).
+// Emptied, never deleted — that merge fills a missing field back in from the older copy.
+const awayOn = (p, day) => ((p && p.awayDays) || []).find((a) => a && a.from <= day && day <= a.to) || null;
+const lateStartOn = (p, day) => (p && p.lateOn && p.lateOn[day]) || '';
+const AWAY_WORD = { sick: 'sick', holiday: 'on holiday' };
+const awayDayName = (day) => day === workToday() ? 'today' : day === shiftDay(workToday(), 1) ? 'tomorrow'
+  : new Date(day + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+const awaySpan = (from, to) => from === to ? awayDayName(from) : awayDayName(from) + ' to ' + awayDayName(to);
+// Take a run of days out of what is booked, keeping whatever lies either side of it.
+function cutAwayDays(p, from, to) {
+  const keep = [];
+  (p.awayDays || []).forEach((a) => {
+    if (a.to < from || a.from > to) { keep.push(a); return; }
+    if (a.from < from) keep.push({ ...a, to: shiftDay(from, -1) });
+    if (a.to > to) keep.push({ ...a, from: shiftDay(to, 1) });
+  });
+  p.awayDays = keep.filter((a) => a.to >= shiftDay(workToday(), -60)).sort((a, b) => a.from < b.from ? -1 : 1);
+  const late = {};
+  Object.keys(p.lateOn || {}).forEach((d) => { if (d >= workToday() && (d < from || d > to)) late[d] = p.lateOn[d]; });
+  p.lateOn = late;
+}
+const plannedDaysIn = (from, to) => Object.keys(state.plans || {})
+  .filter((d) => d > workToday() && d >= from && d <= to && Object.keys(state.plans[d] || {}).length).sort();
+function awayMessage(text, stranded) {
+  hikSyncMsg = stranded
+    ? { err: true, text: text + ' ' + stranded + ' room' + (stranded === 1 ? '' : 's') + ' left in Not handed out for you to place.' }
+    : { text };
+}
+function bookAway(pid, kind, from, to) {
+  const p = (state.staff || []).find((x) => x.id === pid);
+  const today = workToday();
+  if (!p || !AWAY_WORD[kind] || !from) return;
+  if (from < today) from = today;
+  if (!to || to < from) to = from;
+  cutAwayDays(p, from, to);
+  p.awayDays = p.awayDays.concat([{ from, to, kind }]).sort((a, b) => a.from < b.from ? -1 : 1);
+  stampStaffEdit(p);
+  let stranded = 0;
+  // Days already drawn up still have their name on rooms. Days not drawn up yet read the
+  // rota, which now says they are not in.
+  plannedDaysIn(from, to).forEach((d) => {
+    stranded += sharePersonsRoomsOut(d, pid).stranded;
+    Object.values(getPlan(d)).forEach((j) => { if (j.kind !== 'unit' && j.assignedTo === pid) j.assignedTo = null; });
+    stampPlanEdit(d);
+  });
+  ensureLateShift();
+  if (from === today) {
+    const plan = getPlan(today);
+    const held = Object.keys(plan).filter((k) => plan[k].kind === 'unit' && plan[k].assignedTo === pid
+      && !unitCleanedToday(plan[k].refId));
+    setStatus(pid, kind);
+    stranded += held.filter((k) => plan[k] && !plan[k].assignedTo).length;
+  }
+  awayMessage(p.name + ' is ' + AWAY_WORD[kind] + ' ' + awaySpan(from, to) + '.', stranded);
+  save(); render();
+}
+function bookLateStart(pid, day, time) {
+  const p = (state.staff || []).find((x) => x.id === pid);
+  const today = workToday();
+  if (!p || !day || day < today || !/^\d\d:\d\d$/.test(time || '')) return;
+  cutAwayDays(p, day, day);
+  p.lateOn = { ...p.lateOn, [day]: time };
+  stampStaffEdit(p);
+  // Only their EARLY rooms go to somebody else; the rest of the round waits for them.
+  const early = (u) => timeSlot(u) === 'early';
+  if (day === today) {
+    setStatus(pid, 'late');
+    (state.servicedUnits || []).forEach((u) => {
+      if (u.assignedTo === pid && early(u) && !cleanedToday(u)) { u.assignedTo = null; delete state.assignConfirmed[u.id]; }
+    });
+  }
+  const r = sharePersonsRoomsOut(day, pid, early);
+  if (day !== today) stampPlanEdit(day);
+  awayMessage(p.name + ' starts at ' + time + ' ' + awayDayName(day) + '.'
+    + (r.moved ? ' ' + r.moved + ' early room' + (r.moved === 1 ? '' : 's') + ' given to others.' : ''), r.stranded);
+  save(); render();
+}
+// Back sooner than booked, or booked by mistake. Days already drawn up are re-checked so
+// their own rooms go back to them. Rooms already with somebody else TODAY stay there, the
+// same as tapping a name back in: that person may be halfway through them.
+function cancelAway(pid, from, to) {
+  const p = (state.staff || []).find((x) => x.id === pid);
+  if (!p) return;
+  const today = workToday();
+  if (from < today) from = today;
+  cutAwayDays(p, from, to);
+  stampStaffEdit(p);
+  if (from === today) setStatus(pid, 'present');
+  plannedDaysIn(from, to).forEach((d) => { resyncPlanDay(d, true); stampPlanEdit(d); });
+  awayMessage(p.name + ' is back on the rota ' + awaySpan(from, to) + '.', 0);
+  save(); render();
+}
+// Everything booked from today on, soonest first — for the strips and the sheet.
+function awayBookings(pid) {
+  const today = workToday(), out = [];
+  (state.staff || []).forEach((p) => {
+    if (pid && p.id !== pid) return;
+    (p.awayDays || []).forEach((a) => { if (a.to >= today) out.push({ p, kind: a.kind, from: a.from, to: a.to }); });
+    Object.keys(p.lateOn || {}).forEach((d) => { if (d >= today) out.push({ p, kind: 'late', from: d, to: d, time: p.lateOn[d] }); });
+  });
+  return out.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : String(a.p.name).localeCompare(String(b.p.name))));
+}
+const awayText = (b) => b.kind === 'late' ? 'starts ' + b.time + ' ' + awayDayName(b.from)
+  : AWAY_WORD[b.kind] + ' ' + (b.from < workToday() ? 'until ' + awayDayName(b.to) : awaySpan(b.from, b.to));
+
+let _awaySheet = null;   // { pid, kind, from, to, time }
+function openAwaySheet(pid, day) {
+  const d = day && day >= workToday() ? day : workToday();
+  _awaySheet = { pid: pid || '', kind: 'sick', from: d, to: d, time: '10:00' };
+  _mpPerson = null;
+  render();
+}
+function awaySheet() {
+  const A = _awaySheet, today = workToday();
+  const p = (state.staff || []).find((x) => x.id === A.pid) || null;
+  const close = () => { _awaySheet = null; render(); };
+  const overlay = el('<div class="modal-overlay"></div>');
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  const modal = el('<div class="modal mp away-sheet" style="max-height:90vh;overflow:auto"></div>');
+  modal.appendChild(el(`<div class="mp-title">Sick, holiday or starting late</div>`));
+
+  const field = 'width:100%;background:#16233a;color:#eaf1fb;border:1px solid #3d557f;border-radius:8px;padding:11px 10px;font-size:16px';
+  modal.appendChild(el('<div class="mp-label">Who</div>'));
+  const sel = el(`<select class="away-who" style="${field}"></select>`);
+  sel.appendChild(el('<option value="">Pick a person…</option>'));
+  const crew = cleaningStaff();
+  (p && !crew.includes(p) ? [p].concat(crew) : crew).forEach((x) =>
+    sel.appendChild(el(`<option value="${esc(x.id)}"${p && x.id === p.id ? ' selected' : ''}>${esc(x.name)}</option>`)));
+  sel.onchange = () => { A.pid = sel.value; render(); };
+  modal.appendChild(sel);
+
+  if (p) {
+    awayBookings(p.id).forEach((b) => {
+      const row = el(`<div class="mp-warn" style="display:flex;gap:8px;align-items:center"><span style="flex:1">Booked: ${esc(awayText(b))}</span></div>`);
+      const x = el(`<button class="freqmini away-cancel" style="flex:0 0 auto;padding:9px 12px">${b.from <= today && b.kind !== 'late' ? 'Back now' : 'Cancel it'}</button>`);
+      x.onclick = () => { _awaySheet = null; cancelAway(p.id, b.from, b.to); };
+      row.appendChild(x);
+      modal.appendChild(row);
+    });
+  }
+
+  const seg = el('<div class="mp-seg"></div>');
+  [['sick', 'Sick'], ['holiday', 'Holiday'], ['late', 'Starting late']].forEach(([k, lbl]) => {
+    const b = el(`<button data-kind="${k}" class="${A.kind === k ? 'on' : ''}">${lbl}</button>`);
+    b.onclick = () => { A.kind = k; render(); };
+    seg.appendChild(b);
+  });
+  modal.appendChild(seg);
+
+  const input = (cls, lbl, type, val, min, set) => {
+    const box = el(`<div style="flex:1 1 130px;min-width:0"><div class="mp-label">${lbl}</div></div>`);
+    const i = el(`<input class="${cls}" type="${type}" value="${esc(val)}"${min ? ` min="${esc(min)}"` : ''} style="${field}">`);
+    i.onchange = () => { set(i.value); render(); };
+    box.appendChild(i);
+    return box;
+  };
+  const when = el('<div style="display:flex;gap:10px;flex-wrap:wrap"></div>');
+  const setFrom = (v) => { A.from = v && v >= today ? v : today; if (A.to < A.from) A.to = A.from; };
+  if (A.kind === 'late') {
+    when.appendChild(input('away-from', 'Day', 'date', A.from, today, setFrom));
+    when.appendChild(input('away-time', 'Starts at', 'time', A.time, '', (v) => { A.time = v || '10:00'; }));
+  } else {
+    when.appendChild(input('away-from', 'First day', 'date', A.from, today, setFrom));
+    when.appendChild(input('away-to', 'Last day', 'date', A.to, A.from, (v) => { A.to = v && v >= A.from ? v : A.from; }));
+  }
+  modal.appendChild(when);
+  modal.appendChild(el(`<div class="mp-hint">${A.kind === 'late'
+    ? 'Their early rooms that day go to somebody else. They keep the rest.'
+    : 'Their rooms on those days are shared out. Their regular rooms come back to them afterwards.'}</div>`));
+
+  const row = el('<div class="mp-actions"></div>');
+  const cancel = el('<button class="modal-skip">Close</button>');
+  cancel.onclick = close;
+  const first = p ? String(p.name).split(' ')[0] : '';
+  const ok = el(`<button class="modal-confirm away-save" style="flex:1"${p ? '' : ' disabled'}>${!p ? 'Pick a person first'
+    : A.kind === 'late' ? esc(first + ' starts ' + A.time + ' ' + awayDayName(A.from))
+    : esc(first + ' is ' + AWAY_WORD[A.kind] + ' ' + awaySpan(A.from, A.to))}</button>`);
+  ok.onclick = () => {
+    if (!p) return;
+    _awaySheet = null;
+    if (A.kind === 'late') bookLateStart(p.id, A.from, A.time); else bookAway(p.id, A.kind, A.from, A.to);
+  };
+  row.appendChild(cancel); row.appendChild(ok);
+  modal.appendChild(row);
+  overlay.appendChild(modal);
+  return overlay;
+}
+// One line per booking, tap to change it. `day` limits it to who is affected that day.
+function awayStrip(day) {
+  const list = awayBookings().filter((b) => !day || (b.from <= day && day <= b.to));
+  if (!list.length) return null;
+  const box = el('<div class="away-strip" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px"></div>');
+  list.forEach((b) => {
+    const c = b.kind === 'late' ? '#fbbf24' : b.kind === 'sick' ? '#c084fc' : '#2dd4bf';
+    const chip = el(`<button style="font-size:12px;font-weight:700;color:#b7c8de;background:#16233a;border:1px solid #3d557f;`
+      + `border-radius:7px;padding:8px 10px;cursor:pointer">${esc(b.p.name)} <span style="color:${c}">${esc(awayText(b))}</span></button>`);
+    chip.onclick = () => openAwaySheet(b.p.id, b.from);
+    box.appendChild(chip);
+  });
+  return box;
 }
 
 // Areas live in state (editable). Helpers to read them:
@@ -1245,6 +1464,14 @@ const takesRooms = (p) => !!p && !noAuto(p);
 // morning. The plan-a-day passes hand it the day they are planning: where somebody is
 // changes from one day to the next, and a man at 2 Dhagax on Tuesday is available for
 // this tower on Wednesday.
+// Is the person this room is tied to there to clean it on that day? Asked of the day being
+// planned: somebody in today may be on holiday the day the plan is for, and the reverse.
+function ownerInFor(u, day) {
+  const p = (state.staff || []).find((x) => x.id === u.usualTo);
+  return !!p && worksOnDay(p, day) && !(day === workToday() && isAway(p.id)) && !tooLateFor(p, u, day);
+}
+// An early room is wanted first thing, so it is not for somebody starting late that day.
+const tooLateFor = (p, u, day) => timeSlot(u) === 'early' && !!lateStartOn(p, day);
 function mayGiveRoomTo(u, toId, day) {
   if (!u || !toId) return false;
   // A TIE SAYS WHOSE ROOM IT NORMALLY IS, NOT THAT NOBODY MAY CLEAN IT WHILE THEY ARE
@@ -1257,9 +1484,7 @@ function mayGiveRoomTo(u, toId, day) {
   // when they are marked away or the rota does not have them in, which is precisely when
   // holding the room for them means it does not get cleaned.
   if (u.usualTo && u.usualTo !== toId) {
-    const owner = (state.staff || []).find((x) => x.id === u.usualTo);
-    const ownerCanTakeIt = !!owner && worksToday(owner) && !isAway(owner.id);
-    if (ownerCanTakeIt) return false;                    // tied elsewhere, and they are here for it
+    if (ownerInFor(u, day || workToday())) return false;  // tied elsewhere, and they are here for it
   }
   if ((state.removedStaff || {})[toId]) return false;     // archived
   const p = (state.staff || []).find((x) => x.id === toId);
@@ -1278,6 +1503,7 @@ function mayGiveRoomTo(u, toId, day) {
   // work, at another property — so it belongs here with the other four questions rather
   // than as an absence somewhere else.
   if (siteFor(p, day || workToday())) return false;       // at another building that day
+  if (awayOn(p, day || workToday()) || tooLateFor(p, u, day || workToday())) return false;
   return canCleanUnit(p, u);                              // cleared for this kind of room
 }
 // A PIN OUTRANKS A RANK. The plan deals unpinned work to LEADERS only, and rightly so:
@@ -1399,7 +1625,9 @@ function altRotaFor(p, dow) {
   return null;
 }
 const altSideFor = (p, dow) => (p && p.alt && p.alt[dow]) || null;
-const worksOnDay = (p, day) => {
+// worksOnDay is the rota AND nothing booked against it; rotaHasOnDay is the rota alone.
+const worksOnDay = (p, day) => !awayOn(p, day) && rotaHasOnDay(p, day);
+const rotaHasOnDay = (p, day) => {
   if (!p) return true;
   const dow = new Date(day + 'T00:00:00').getDay();
   // A drawn Friday outranks the hand-set one for every team that was in the draw.
@@ -1817,8 +2045,9 @@ function lateShiftTally(before) {
   });
   return { worked, seen };
 }
+const awayById = (id, day) => !!awayOn((state.staff || []).find((p) => p.id === id), day);
 function drawLateShift(day) {
-  const pool = lateShiftPool();
+  const pool = lateShiftPool().filter((id) => !awayById(id, day));
   const per = Math.min(pool.length, Math.max(1, lateShiftPer()));
   const { worked, seen } = lateShiftTally(day);
   const earlier = Object.keys(state.lateShiftDraws || {}).filter((d) => d < day).sort();
@@ -1846,7 +2075,7 @@ function ensureLateShift() {
   state.lateShiftDraws = { ...(state.lateShiftDraws || {}) };
   lateShiftDays().forEach((day) => {
     const had = state.lateShiftDraws[day];
-    if (had && day > coming && had.people.some((id) => pool.indexOf(id) < 0)) stale = true;
+    if (had && day > coming && had.people.some((id) => pool.indexOf(id) < 0 || awayById(id, day))) stale = true;
     if (had && !stale) return;
     delete state.lateShiftDraws[day];
     state.lateShiftDraws[day] = had
@@ -4262,6 +4491,12 @@ function toggleSick(pid) {
   setStatus(pid, AWAY.includes(state.attendance[pid] || 'present') ? 'present' : 'sick');
 }
 function setStatus(pid, next) {
+  // Saying they are in today ends whatever was booked for today, or it would mark them
+  // away again on the next refresh.
+  const who = (state.staff || []).find((x) => x.id === pid), now = workToday();
+  const booked = awayOn(who, now);
+  if (booked && !AWAY.includes(next)) { cutAwayDays(who, now, booked.to); stampStaffEdit(who); }
+  if (next === 'present' && lateStartOn(who, now)) { cutAwayDays(who, now, now); stampStaffEdit(who); }
   state.attendance[pid] = next;
   if (!state.attendanceOn || typeof state.attendanceOn !== 'object') state.attendanceOn = {};
   if (next === 'present') delete state.attendanceOn[pid];
@@ -9994,9 +10229,14 @@ function moveJobSheet(day) {
 // Somebody is off. Take their rooms back and deal them round whoever is left,
 // rather than making the office move them one at a time — which is the moment the
 // plan gets abandoned and the morning is improvised instead.
-function sharePersonsRoomsOut(day, personId) {
+// `only` narrows it to some of their rooms (the early ones, for somebody starting late).
+// A room they have already cleaned today stays theirs.
+const unitCleanedToday = (id) => { const u = (state.servicedUnits || []).find((x) => x.id === id); return !!u && cleanedToday(u); };
+function sharePersonsRoomsOut(day, personId, only) {
   const plan = getPlan(day);
-  const theirs = Object.keys(plan).filter((k) => plan[k].kind === 'unit' && plan[k].assignedTo === personId);
+  const theirs = Object.keys(plan).filter((k) => plan[k].kind === 'unit' && plan[k].assignedTo === personId
+    && !(day === workToday() && unitCleanedToday(plan[k].refId))
+    && (!only || only((state.servicedUnits || []).find((u) => u.id === plan[k].refId))));
   if (!theirs.length) return { moved: 0, stranded: 0 };
   theirs.forEach((k) => { plan[k].assignedTo = null; });
   const dealt = assignNewPlanJobs(day, theirs, personId);
@@ -10131,9 +10371,7 @@ function mirrorPlanToBoard(day, key, keepBoard) {
       // Same predicate as mayGiveRoomTo, so there is one answer to "is this tie in force
       // today" rather than two that drift apart.
       if (j.assignedTo && u.usualTo && u.usualTo !== j.assignedTo && !shuffleLiftsTie(j, u)) {
-        const owner = (state.staff || []).find((x) => x.id === u.usualTo);
-        const ownerCanTakeIt = !!owner && worksToday(owner) && !isAway(owner.id);
-        if (ownerCanTakeIt) return;
+        if (ownerInFor(u, day)) return;
       }
       u.assignedTo = j.assignedTo || null;
       // Handing a room out on purpose is the sign-off, exactly as it is on the board.
@@ -10541,6 +10779,11 @@ function personPanel() {
     pick.onclick = () => { _mpPerson = null; _planSelect = theirs.map((j) => j.key); render(); };
     modal.appendChild(pick);
   }
+  if (day >= workToday()) {
+    const aw = el(`<button class="mp-big alt away-open">${esc(first)} is sick, on holiday or starting late…</button>`);
+    aw.onclick = () => openAwaySheet(pid, day);
+    modal.appendChild(aw);
+  }
   const row = el('<div class="mp-actions"></div>');
   const cancel = el('<button class="modal-skip" style="flex:1">Close</button>');
   cancel.onclick = closeMovePanel;
@@ -10758,6 +11001,10 @@ function viewPlan() {
     head.appendChild(el(`<div class="pb-day">${esc(dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }))}</div>`));
     head.appendChild(el(`<div class="pb-n">${nr} room${nr === 1 ? '' : 's'}${na ? ` · ${na} area${na === 1 ? '' : 's'}` : ''}</div>`));
     wrap.appendChild(head);
+  }
+  if (!past) {
+    const strip = awayStrip(day);
+    if (strip) wrap.appendChild(strip);
   }
   wrap.appendChild(planBoard(day));
 
@@ -11876,8 +12123,8 @@ function viewTick() {
 
     // Only the cleaning crew. A building full of office staff who did not badge in is
     // not a hole in the morning, and listing them would bury the three names that are.
-    const RANK = { 'NO SCAN': 0, 'LATE': 1, 'SICK': 2, 'NO-SHOW': 3, 'OFF': 4, 'OFF ROTA': 5 };
-    const COLOR = { 'NO SCAN': '#fbbf24', 'LATE': '#b45309', 'SICK': '#9333ea', 'NO-SHOW': '#dc2626', 'OFF': '#94a3b8', 'OFF ROTA': '#94a3b8' };
+    const RANK = { 'NO SCAN': 0, 'LATE': 1, 'SICK': 2, 'HOLIDAY': 2, 'NO-SHOW': 3, 'OFF': 4, 'OFF ROTA': 5 };
+    const COLOR = { 'NO SCAN': '#fbbf24', 'LATE': '#b45309', 'SICK': '#9333ea', 'HOLIDAY': '#2dd4bf', 'NO-SHOW': '#dc2626', 'OFF': '#94a3b8', 'OFF ROTA': '#94a3b8' };
     // Off-site sorts last and wears the site colour: it is the one line here that means
     // the day is going to plan, and amber is reserved for what somebody has to act on.
     const rankOf = (r) => (r.at ? 6 : RANK[r.why]);
@@ -11903,11 +12150,13 @@ function viewTick() {
         // one he walks past — so the strip called him NO SCAN while his own column two
         // inches below said AT 2 DHAGAX. One screen, two answers, and the wrong one first.
         const at = siteFor(x, workToday());
-        const why = st === 'off' ? 'OFF' : st === 'sick' ? 'SICK' : st === 'noshow' ? 'NO-SHOW'
+        const why = st === 'off' ? 'OFF' : st === 'sick' ? 'SICK' : st === 'holiday' ? 'HOLIDAY' : st === 'noshow' ? 'NO-SHOW'
           : st === 'late' ? 'LATE'
           : at ? ('AT ' + String(at).toUpperCase())
           : !worksToday(x) ? 'OFF ROTA' : 'NO SCAN';
-        return { id: x.id, name: x.name, why, at: !!at };
+        const bk = awayOn(x, workToday());
+        const more = why === 'LATE' ? lateStartOn(x, workToday()) : bk && bk.to > workToday() ? 'until ' + awayDayName(bk.to) : '';
+        return { id: x.id, name: x.name, why, more, at: !!at };
       })
       .sort((a, b) => (rankOf(a) - rankOf(b)) || String(a.name).localeCompare(String(b.name)));
 
@@ -11979,7 +12228,11 @@ function viewTick() {
             chip.style.cursor = 'pointer';
             const away = AWAY.includes(state.attendance[it.id] || 'present');
             chip.title = away ? 'Tap to put them back in' : 'Tap to mark them sick';
-            chip.onclick = () => toggleSick(it.id);
+            // Booked days are not undone by a stray tap — that opens the sheet instead.
+            const who = staffById2[it.id];
+            const booked = awayOn(who, workToday()) || lateStartOn(who, workToday());
+            if (booked) chip.title = 'Tap to change what is booked';
+            chip.onclick = () => (booked ? openAwaySheet(it.id) : toggleSick(it.id));
           }
           wrap.appendChild(chip);
         });
@@ -12049,8 +12302,13 @@ function viewTick() {
       inGroups.forEach((g) => chips(g.crew || 'NO TEAM', teamColour(g.crew), g.items, inChip, true));
       chips('NOT IN', '#fbbf24', outRows, (r) => `<div style="font-size:11px;font-weight:700;color:#b7c8de;`
         + `background:#16233a;border:1px solid #3d557f;border-radius:7px;padding:5px 9px">${esc(r.name)}`
-        + ` <span style="color:${colourOf(r)}">${esc(r.why)}</span>`
+        + ` <span style="color:${colourOf(r)}">${esc(r.why)}${r.more ? ' ' + esc(r.more) : ''}</span>`
         + ` <span style="color:#5f7189;font-weight:800">▾</span></div>`);
+      const more = el('<button class="freqmini away-open" style="padding:10px 14px;margin-top:4px">Sick, holiday or starting late…</button>');
+      more.onclick = () => openAwaySheet('');
+      box.appendChild(more);
+      const strip = awayStrip();
+      if (strip) box.appendChild(strip);
       top.appendChild(box);
     }
   }
@@ -13657,6 +13915,13 @@ function viewRollCall(opts) {
         + `</div>`));
     }
   }
+  if (!selectedDay || selectedDay >= workToday()) {
+    const more = el('<button class="freqmini away-open" style="width:100%;padding:12px;margin-bottom:10px">Sick, holiday or starting late…</button>');
+    more.onclick = () => openAwaySheet('');
+    whoIn.appendChild(more);
+    const strip = awayStrip();
+    if (strip) whoIn.appendChild(strip);
+  }
   if (!cleanersTagged) whoIn.appendChild(el(`<div style="font-size:11px;color:#5f7189;margin:-6px 0 10px">Tip: tag people as <b>Cleaner</b> in the Team tab so sync only shows cleaners.</div>`));
   // Manually add a cleaner who forgot to badge in. Someone who isn't working today
   // didn't forget, so offering them here is how a day off turns into a hand-out by
@@ -14851,6 +15116,8 @@ function employeeCard(p) {
     (() => { const r = (state.servicedUnits || []).filter((u) => u.usualTo === p.id && !u.paused).map((u) => String(u.unit))
       .sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
       return r.length ? 'Rooms ' + r.join(', ') : 'No rooms'; })()].filter(Boolean).join(' · '))}</div>`));
+  awayBookings(p.id).forEach((b) => info.appendChild(el(
+    `<div style="font-size:12px;font-weight:700;color:#7c3aed">${esc(awayText(b))}</div>`)));
   top.appendChild(info);
   card.appendChild(top);
 
@@ -14924,6 +15191,9 @@ function employeeCard(p) {
   rm.onclick = () => removeEmployee(p.id);
   ctl.appendChild(shift); ctl.appendChild(ctype); ctl.appendChild(ed);
   if (p.isCleaner) {
+    const aw = el(`<button class="su-edit away-open">Sick / holiday / late</button>`);
+    aw.onclick = () => openAwaySheet(p.id);
+    ctl.appendChild(aw);
     const lf = el(`<button class="su-rm" style="color:#fbbf24;border-color:#a16207">👋 Left</button>`);
     lf.onclick = () => openLeaving(p.id);
     ctl.appendChild(lf);
@@ -16958,7 +17228,7 @@ function tvCrewStrip() {
   //
   // So: anybody rostered on today, and anybody the door saw, whichever team they are
   // carried under and whether or not they run a round.
-  const onStrip = (p) => (worksToday(p) || !!tvArrival(p))
+  const onStrip = (p) => (rotaHasOnDay(p, workToday()) || !!tvArrival(p))
     && (tvOnTeam(p) || tvOutside(p) || !!tvArrival(p));
   const onToday = cleaningStaff().filter(onStrip).length + (hikOther || []).length;
   const wrap = el(`<div class="tv-crew${onToday > 10 ? ' lots' : onToday > 6 ? ' many' : ''}"></div>`);
@@ -18411,6 +18681,7 @@ function render() {
   if (_mpPerson) app.appendChild(personPanel());
   if (_mpUndo && state.tab === 'plan') app.appendChild(mpUndoBar());
   if (_leaving) app.appendChild(leavingSheet());
+  if (_awaySheet) app.appendChild(awaySheet());
 
   // --- Cover confirmation popup ---
   if (state.pendingCover) {

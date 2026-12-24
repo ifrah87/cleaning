@@ -34,8 +34,8 @@ are East Africa Time (EAT, UTC+3).
   about five minutes.
 - The app builds the day's plan from the standing rounds.
 - If someone didn't scan, the office types their arrival time on **Morning set-up**.
-- If someone is off sick, mark them sick there. Their rooms are shared out round the
-  leaders who are in.
+- If someone is off sick, on holiday or starting late, mark it there or on the Board.
+  Their rooms are shared out round the leaders who are in.
 
 **During the day**
 
@@ -58,7 +58,7 @@ Everything else is under **More** (☰ on a computer).
 | Page | Use it to |
 |---|---|
 | **Board** | see today's work, live; tick rooms off |
-| **Morning set-up** | see who is in, type arrival and leaving times, mark people sick |
+| **Morning set-up** | see who is in, type arrival and leaving times, mark people sick, on holiday or late |
 | **Tonight's round** | see what is left at the end of the day |
 | **Plan a Day** | see the plan for any day and change who cleans what |
 | **Calendar** | see which rooms are due on which day |
@@ -126,13 +126,17 @@ Thursday"). A room is never cleaned twice on the same Thursday.
   the next leader. It is 2 by default and can be set to 2, 3 or 4 in **Cleaning
   settings**.
 
-**When a leader is off.** Mark them sick, no-show or off on **Morning set-up**. It lasts
-for that day only.
+**When a leader is off.** For today only, tap their name at the top of the **Board** to mark
+them sick. For a holiday, more than one day, or a day ahead, use **Sick, holiday or starting
+late** (on the Board, on Morning set-up, on their Team card, or by tapping their name in Plan a Day) and
+pick the first and last day. They come back by themselves the day after the last day.
 
 - Their rooms that are not yet cleaned are shared out round the leaders who are in.
 - If no leader is in, the rooms go to assistants.
 - Anything that cannot be placed stays in **Not handed out**, with a message.
 - Their standing rounds are kept for when they are back.
+- **Starting late** gives only their early rooms that day to somebody else. They keep the
+  rest.
 
 **Moving rooms: Plan a Day**
 
